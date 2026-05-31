@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Presentations</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.pp-shell{display:grid;grid-template-columns:240px 72px 280px 1fr 280px;height:calc(100vh - 54px)}
+.pp-thumbs{background:#191929;border-right:1px solid var(--line);overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.pp-thumbs::-webkit-scrollbar{width:6px}
+.pp-thumbs::-webkit-scrollbar-thumb{background:#3a3a5a;border-radius:3px}
+.pp-thumbs .add-slide{flex:0 0 auto;padding:10px;background:#22223a;color:#fff;border:1px dashed var(--line);border-radius:8px;cursor:pointer;text-align:center;font-weight:600;font-size:12px}
+.pp-thumbs .add-slide:hover{background:#2c2c46;border-color:var(--brand)}
+.slide-thumb{position:relative;aspect-ratio:16/9;border-radius:6px;cursor:pointer;border:3px solid transparent;overflow:hidden;background:#fff;color:#1a1a2e;flex-shrink:0;user-select:none}
+.slide-thumb.active{border-color:var(--brand);box-shadow:0 0 0 2px rgba(124,58,237,.4)}
+.slide-thumb .num{position:absolute;top:3px;left:5px;font-size:9px;font-weight:700;color:#fff;background:rgba(0,0,0,.5);padding:1px 5px;border-radius:3px;z-index:2}
+.slide-thumb .actions{position:absolute;top:3px;right:3px;display:flex;gap:2px;opacity:0;transition:opacity .15s;z-index:3}
+.slide-thumb:hover .actions{opacity:1}
+.slide-thumb .actions button{width:18px;height:18px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:9px;cursor:pointer;display:grid;place-items:center}
+.slide-thumb .actions button:hover{background:rgba(239,68,68,.85)}
+.slide-thumb .preview-content{position:absolute;inset:0;font-size:5px;line-height:1.2;padding:6px 8px;overflow:hidden}
+.slide-thumb.dragging{opacity:0.4}
+.slide-thumb.drag-over{border-color:#facc15}
+
+.pp-side-icons{background:#11111d;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px;overflow-y:auto}
+.pp-icon-btn{width:56px;padding:10px 4px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font-size:10px;font-weight:600;text-align:center;background:none;border:none;cursor:pointer}
+.pp-icon-btn:hover{background:#22223a;color:#fff}
+.pp-icon-btn.active{background:linear-gradient(135deg,rgba(124,58,237,.25),rgba(236,72,153,.25));color:#fff}
+.pp-icon-btn .ic{font-size:20px}
+
+.pp-panel{background:#191929;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.pp-panel-header{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center}
+.pp-panel-body{flex:1;overflow-y:auto;padding:12px}
+.pp-panel-body::-webkit-scrollbar{width:8px}
+.pp-panel-body::-webkit-scrollbar-thumb{background:#3a3a5a;border-radius:4px}
+
+.pp-stage{background:#0b0b17;display:grid;place-items:center;padding:30px;position:relative;overflow:auto}
+.slide-canvas{aspect-ratio:16/9;background:#fff;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.55);position:relative;overflow:hidden;transform-origin:center center}
+.slide-canvas .slide-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.pp-right{background:#191929;border-left:1px solid var(--line);overflow-y:auto;padding:14px}
+
+.tpl-grid-2{display:grid;grid-template-columns:1fr;gap:8px}
+.tpl-card{aspect-ratio:16/9;border-radius:8px;cursor:pointer;border:2px solid transparent;overflow:hidden;position:relative;color:#fff;font-weight:700;font-size:11px;display:flex;align-items:flex-end;padding:6px 8px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.tpl-card:hover{border-color:var(--brand);transform:scale(1.02)}
+
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.theme-card{aspect-ratio:16/9;border-radius:6px;cursor:pointer;border:2px solid transparent;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.theme-card.active{border-color:var(--brand);box-shadow:0 0 0 2px rgba(124,58,237,.4)}
+.theme-card:hover{transform:scale(1.04)}
+
+.tools-list{display:flex;flex-direction:column;gap:6px}
+.tools-list .btn-block{width:100%;padding:10px 12px;background:#22223a;color:#fff;border-radius:8px;border:none;font-weight:600;font-size:13px;cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px}
+.tools-list .btn-block:hover{background:#2c2c46}
+.tools-list .btn-block.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+
+.element-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.element-tile{aspect-ratio:1;background:#22223a;border-radius:8px;display:grid;place-items:center;cursor:pointer;font-size:26px;color:#fff;border:1px solid var(--line)}
+.element-tile:hover{background:#2c2c46;border-color:var(--brand);transform:scale(1.06)}
+
+.color-grid-sm{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.color-sw{aspect-ratio:1;border-radius:6px;cursor:pointer;border:2px solid transparent}
+.color-sw:hover{transform:scale(1.12)}
+.color-sw.active{border-color:#fff;box-shadow:0 0 0 2px var(--brand)}
+
+.prop-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.prop-row label{font-size:12px;color:var(--muted);min-width:60px}
+.prop-row input[type=text], .prop-row input[type=number], .prop-row select, .prop-row textarea{flex:1;background:#22223a;border:1px solid var(--line);border-radius:6px;padding:6px 8px;color:#fff;font-size:13px;outline:none}
+.prop-row input[type=color]{width:34px;height:30px;border:1px solid var(--line);background:#22223a;border-radius:6px;cursor:pointer}
+.prop-row input[type=range]{flex:1}
+
+.notes-section{background:#22223a;border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.notes-section input{flex:1;background:#11111d;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:#fff;font-size:13px;outline:none}
+.notes-section label{color:var(--muted);font-size:12px;font-weight:600}
+
+.transition-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.transition-tile{padding:10px 8px;background:#22223a;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;text-align:center;color:#fff;border:1px solid var(--line)}
+.transition-tile:hover, .transition-tile.active{border-color:var(--brand);background:#2c2c46}
+
+/* Present mode */
+.present-mode{position:fixed;inset:0;background:#000;z-index:1000;display:none;align-items:center;justify-content:center;overflow:hidden}
+.present-mode.show{display:flex}
+.present-slide{width:96vw;aspect-ratio:16/9;max-height:96vh;background:#fff;border-radius:6px;position:relative;overflow:hidden}
+.present-controls{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#11111d;padding:8px;border-radius:10px;display:flex;gap:6px;z-index:1001;opacity:0.4;transition:opacity .2s}
+.present-controls:hover{opacity:1}
+.present-controls button{padding:8px 14px;color:#fff;border-radius:6px;background:transparent;border:none;cursor:pointer;font-size:13px}
+.present-controls button:hover{background:#22223a}
+.present-counter{position:fixed;top:20px;right:30px;color:#fff;font-size:14px;opacity:0.6;font-family:monospace}
+
+.handle{fill:#facc15;stroke:#1a1a2e;stroke-width:2;cursor:nwse-resize}
+.rot-handle{fill:#7c3aed;stroke:#fff;stroke-width:2;cursor:grab}
+
+.zoom-bar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#11111d;border:1px solid var(--line);border-radius:10px;padding:5px 8px;display:flex;align-items:center;gap:6px;z-index:5}
+.zoom-bar button{padding:5px 10px;color:#fff;font-weight:600;background:transparent;border:none;border-radius:5px;cursor:pointer}
+.zoom-bar button:hover{background:#22223a}
+.zoom-bar .zd{font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Presentations</span>
+  <input class="doc-title" id="doc-title" value="My presentation" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+  <button class="top-btn" id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+  <button class="top-btn" id="btn-present" title="Present (F5)">▶ Present</button>
+  <button class="top-btn primary" id="btn-export">⬇ Export</button>
+</div>
+
+<div class="pp-shell">
+
+  <!-- Slide thumbnails sidebar -->
+  <aside class="pp-thumbs" id="slide-list">
+    <button class="add-slide" id="add-slide-btn">+ Add new slide</button>
+    <div id="slide-list-inner"></div>
+  </aside>
+
+  <!-- Tool icons -->
+  <aside class="pp-side-icons">
+    <button class="pp-icon-btn active" data-tab="templates"><span class="ic">📋</span>Templates</button>
+    <button class="pp-icon-btn" data-tab="themes"><span class="ic">🎨</span>Themes</button>
+    <button class="pp-icon-btn" data-tab="elements"><span class="ic">◐</span>Elements</button>
+    <button class="pp-icon-btn" data-tab="text"><span class="ic">T</span>Text</button>
+    <button class="pp-icon-btn" data-tab="uploads"><span class="ic">⬆</span>Uploads</button>
+    <button class="pp-icon-btn" data-tab="bg"><span class="ic">▦</span>BG</button>
+    <button class="pp-icon-btn" data-tab="transitions"><span class="ic">↔</span>Trans.</button>
+    <button class="pp-icon-btn" data-tab="charts"><span class="ic">📊</span>Charts</button>
+  </aside>
+
+  <!-- Left panel -->
+  <section class="pp-panel">
+
+    <div class="panel-pane" data-pane="templates" style="display:flex;flex-direction:column;height:100%">
+      <div class="pp-panel-header">📋 Slide templates</div>
+      <div class="pp-panel-body"><div class="tpl-grid-2" id="tpl-grid"></div></div>
+    </div>
+
+    <div class="panel-pane" data-pane="themes" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">🎨 Themes</div>
+      <div class="pp-panel-body">
+        <p class="muted" style="font-size:12px;margin-bottom:10px">Applies to all slides.</p>
+        <div class="theme-grid" id="theme-grid"></div>
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Heading font</h4>
+        <div class="tools-list" id="font-list"></div>
+      </div>
+    </div>
+
+    <div class="panel-pane" data-pane="elements" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">◐ Elements</div>
+      <div class="pp-panel-body">
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Shapes</h4>
+        <div class="element-grid" id="shape-grid"></div>
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Icons</h4>
+        <div class="element-grid" id="icon-grid"></div>
+      </div>
+    </div>
+
+    <div class="panel-pane" data-pane="text" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">T Text</div>
+      <div class="pp-panel-body">
+        <div class="tools-list">
+          <button class="btn-block primary" id="text-add">+ Add a text box</button>
+          <button class="btn-block" id="text-h1" style="font-size:24px;font-weight:900;padding:14px;justify-content:center">Add heading</button>
+          <button class="btn-block" id="text-h2" style="font-size:18px;font-weight:700;padding:12px;justify-content:center">Subheading</button>
+          <button class="btn-block" id="text-body" style="font-size:14px;padding:10px;justify-content:center">Body text</button>
+          <button class="btn-block" id="text-bullet" style="padding:10px;justify-content:flex-start">• Bulleted list</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-pane" data-pane="uploads" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">⬆ Uploads</div>
+      <div class="pp-panel-body">
+        <label class="btn-block primary" for="pp-upload" style="width:100%;padding:14px;text-align:center;justify-content:center;cursor:pointer">📁 Upload image</label>
+        <input id="pp-upload" type="file" accept="image/*" multiple style="display:none">
+        <div class="element-grid" id="uploads-grid" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="panel-pane" data-pane="bg" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">▦ Background</div>
+      <div class="pp-panel-body">
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Solid</h4>
+        <div class="color-grid-sm" id="bg-solid-grid"></div>
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 8px">Gradient</h4>
+        <div class="element-grid" id="bg-grad-grid"></div>
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 8px">Custom</h4>
+        <input type="color" id="bg-color-picker" style="width:100%;height:36px;border-radius:6px;background:#22223a;border:1px solid var(--line);cursor:pointer">
+        <button class="btn-block" id="bg-apply-all" style="width:100%;margin-top:8px">Apply to ALL slides</button>
+      </div>
+    </div>
+
+    <div class="panel-pane" data-pane="transitions" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">↔ Transitions</div>
+      <div class="pp-panel-body">
+        <p class="muted" style="font-size:12px;margin-bottom:10px">Animation between slides in Present mode.</p>
+        <div class="transition-grid" id="trans-grid"></div>
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 8px">Duration</h4>
+        <div class="prop-row"><label>ms</label><input type="range" min="200" max="1500" step="50" id="trans-duration" value="500"><span id="trans-duration-val" style="color:var(--muted);font-size:11px">500</span></div>
+        <button class="btn-block" id="trans-apply-all" style="width:100%;margin-top:8px">Apply to ALL slides</button>
+      </div>
+    </div>
+
+    <div class="panel-pane" data-pane="charts" style="display:none;flex-direction:column;height:100%">
+      <div class="pp-panel-header">📊 Charts</div>
+      <div class="pp-panel-body">
+        <div class="tools-list">
+          <button class="btn-block" data-chart="bar">📊 Bar chart</button>
+          <button class="btn-block" data-chart="line">📈 Line chart</button>
+          <button class="btn-block" data-chart="pie">🥧 Pie chart</button>
+          <button class="btn-block" data-chart="donut">◯ Donut chart</button>
+          <button class="btn-block" data-chart="area">📉 Area chart</button>
+        </div>
+        <p class="muted" style="font-size:11px;margin-top:10px">Inserts a sample chart you can edit.</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- Slide stage -->
+  <section class="pp-stage" id="pp-stage">
+    <div class="slide-canvas" id="slide-canvas" style="width:90%;max-width:1100px">
+      <svg class="slide-svg" id="slide-svg" viewBox="0 0 1920 1080"></svg>
+    </div>
+    <div class="zoom-bar">
+      <button id="zoom-out">−</button>
+      <span class="zd" id="zoom-display">Fit</span>
+      <button id="zoom-in">+</button>
+      <button id="zoom-fit" title="Fit slide">⤢</button>
+    </div>
+  </section>
+
+  <!-- Right properties panel -->
+  <aside class="pp-right" id="pp-right">
+    <div id="default-right">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Slide</h4>
+      <div class="prop-row"><label>Layout</label>
+        <select id="slide-layout">
+          <option value="freeform">Freeform</option>
+          <option value="title">Title</option>
+          <option value="bullets">Bullets</option>
+          <option value="quote">Quote</option>
+          <option value="image">Image + Text</option>
+          <option value="twocol">Two columns</option>
+          <option value="closing">Closing / CTA</option>
+        </select>
+      </div>
+      <div class="prop-row"><label>Background</label><input type="color" id="slide-bg-color" value="#ffffff"></div>
+      <button class="btn-block" id="duplicate-slide" style="width:100%;margin-top:8px;background:#22223a;color:#fff;border:none;padding:8px;border-radius:6px;cursor:pointer">📋 Duplicate slide</button>
+      <button class="btn-block" id="delete-slide" style="width:100%;margin-top:6px;background:#22223a;color:#f87171;border:none;padding:8px;border-radius:6px;cursor:pointer">🗑 Delete slide</button>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Shortcuts</h4>
+      <div class="muted" style="font-size:11px;line-height:1.8">
+        <div><span style="background:#22223a;padding:2px 6px;border-radius:3px;font-family:monospace">F5</span> Present</div>
+        <div><span style="background:#22223a;padding:2px 6px;border-radius:3px;font-family:monospace">→ ←</span> Next/prev slide</div>
+        <div><span style="background:#22223a;padding:2px 6px;border-radius:3px;font-family:monospace">Del</span> Delete element</div>
+        <div><span style="background:#22223a;padding:2px 6px;border-radius:3px;font-family:monospace">Ctrl+D</span> Duplicate</div>
+      </div>
+    </div>
+    <div id="element-right" style="display:none"></div>
+  </aside>
+</div>
+
+<!-- Speaker notes -->
+<div class="notes-section">
+  <label>📝 Speaker notes:</label>
+  <input id="speaker-notes" placeholder="Notes for this slide…">
+</div>
+
+<!-- Present mode -->
+<div class="present-mode" id="present-mode">
+  <div class="present-slide" id="present-slide"></div>
+  <div class="present-counter" id="present-counter">1 / 1</div>
+  <div class="present-controls">
+    <button id="p-first" title="First slide">⏮</button>
+    <button id="p-prev" title="Previous">←</button>
+    <button id="p-next" title="Next">→</button>
+    <button id="p-last" title="Last slide">⏭</button>
+    <button id="p-fullscreen" title="Fullscreen">⛶</button>
+    <button id="p-exit" title="Exit (Esc)">✕</button>
+  </div>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script src="scripts/presentation.js"></script>
+</body>
+</html>

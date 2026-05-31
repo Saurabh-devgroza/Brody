@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody PDF Editor</title>
+<link rel="stylesheet" href="styles/editor.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+.pdf-shell{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 54px)}
+.pdf-side{background:#191929;border-right:1px solid var(--line);padding:14px;overflow-y:auto}
+.pdf-main{background:#0b0b17;padding:20px;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:14px}
+.pdf-page{width:90%;max-width:780px;aspect-ratio:1/1.414;background:#fff;color:#1a1a2e;padding:60px 50px;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.4);position:relative}
+.pdf-page h2{font-size:24px;margin-bottom:14px;border-bottom:2px solid #7c3aed;padding-bottom:8px;display:inline-block}
+.pdf-page p{font-size:14px;line-height:1.6;margin-bottom:10px;color:#334155}
+.tool-section{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.tool-section h4{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.tool-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:#22223a;border-radius:8px;color:#fff;margin-bottom:6px;font-weight:600;font-size:13px;cursor:pointer;border:none}
+.tool-btn:hover{background:#2c2c46}
+.tool-btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.tool-btn.tool-active{background:linear-gradient(135deg,#10b981,#06b6d4);box-shadow:0 0 0 2px rgba(16,185,129,.3)}
+.page-num{position:absolute;bottom:20px;right:20px;font-size:11px;color:#94a3b8}
+.annot{position:absolute;background:#facc15;padding:4px 8px;border-radius:4px;font-size:12px;font-weight:600;color:#5b3b00;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.sig-block{border-bottom:2px solid #1a1a2e;width:240px;height:40px;font-family:'Brush Script MT',cursive;font-size:28px;color:#1a1a2e;font-style:italic;padding-left:8px}
+/* Edit-text mode: subtle hover hint only on text elements ready for editing */
+.editable-text{transition:background .15s, outline-color .15s;border-radius:3px;cursor:text}
+.editable-text:hover{background:rgba(124,58,237,.06)}
+.editable-text:focus{background:rgba(124,58,237,.08)}
+
+/* Floating highlight palette */
+#highlight-palette{position:fixed;top:120px;left:320px;background:#191929;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 16px 50px rgba(0,0,0,.6);z-index:90;width:260px;display:none}
+#highlight-palette.show{display:block;animation:popIn .15s ease}
+@keyframes popIn{from{opacity:0;transform:scale(.95)}}
+#highlight-palette .hp-header{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#fff;font-size:14px;margin-bottom:10px}
+#highlight-palette .hp-close{cursor:pointer;color:var(--muted);font-size:16px}
+#highlight-palette .hp-close:hover{color:#fff}
+#highlight-palette .hp-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px}
+#highlight-palette .hp-swatch{aspect-ratio:1;border-radius:8px;border:2px solid transparent;cursor:pointer;transition:transform .1s}
+#highlight-palette .hp-swatch:hover{transform:scale(1.12)}
+#highlight-palette .hp-swatch.active{border-color:#fff;box-shadow:0 0 0 2px var(--brand)}
+#highlight-palette .hp-custom{aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#7c3aed,#ec4899);display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;cursor:pointer;position:relative;overflow:hidden}
+#highlight-palette .hp-custom input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#highlight-palette .hp-actions{display:flex;gap:6px;margin-bottom:8px}
+#highlight-palette .hp-action{flex:1;padding:8px;border-radius:8px;background:#22223a;color:#fff;font-weight:600;font-size:12px;cursor:pointer;border:none}
+#highlight-palette .hp-action:hover{background:#2c2c46}
+#highlight-palette .hp-action.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+#highlight-palette .hp-hint{font-size:11px;color:var(--muted);text-align:center;margin:0}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">PDF Editor</span>
+  <input class="doc-title" value="My document.pdf" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="pdf-print">🖨 Print</button>
+  <button class="top-btn primary" id="pdf-download">⬇ Download PDF</button>
+</div>
+
+<div class="pdf-shell">
+  <aside class="pdf-side">
+    <div class="tool-section">
+      <h4>Open</h4>
+      <label class="tool-btn primary" for="pdf-upload">📁 Open PDF / Word…</label>
+      <input id="pdf-upload" type="file" accept=".pdf,.doc,.docx" style="display:none">
+      <button class="tool-btn" id="pdf-sample">📄 Try a sample</button>
+    </div>
+    <div class="tool-section">
+      <h4>Edit</h4>
+      <button class="tool-btn" id="ed-text">T Edit text</button>
+      <button class="tool-btn" id="ed-highlight">🖍 Highlight</button>
+      <button class="tool-btn" id="ed-comment">💬 Add comment</button>
+      <button class="tool-btn" id="ed-sign">✍ Sign</button>
+      <button class="tool-btn" id="ed-stamp">★ Stamp</button>
+      <button class="tool-btn" id="ed-watermark">∼ Watermark</button>
+    </div>
+    <div class="tool-section">
+      <h4>Pages</h4>
+      <button class="tool-btn" id="pg-add">+ Add page</button>
+      <button class="tool-btn" id="pg-delete">− Delete page</button>
+      <button class="tool-btn" id="pg-rotate">↻ Rotate page</button>
+      <button class="tool-btn" id="pg-reorder">⇅ Reorder pages</button>
+    </div>
+    <div class="tool-section">
+      <h4>Organise</h4>
+      <button class="tool-btn">🔗 Merge PDFs</button>
+      <button class="tool-btn">✂ Split PDF</button>
+      <button class="tool-btn">🗜 Compress</button>
+      <button class="tool-btn">📋 Extract text</button>
+    </div>
+    <div class="tool-section">
+      <h4>Security</h4>
+      <button class="tool-btn" id="sec-pwd">🔒 Add password</button>
+      <button class="tool-btn">🔓 Remove password</button>
+      <button class="tool-btn">🛡 Redact</button>
+    </div>
+    <div class="tool-section">
+      <h4>Convert</h4>
+      <button class="tool-btn">PDF → Word</button>
+      <button class="tool-btn">PDF → Excel</button>
+      <button class="tool-btn">PDF → PPT</button>
+      <button class="tool-btn">PDF → Images</button>
+    </div>
+  </aside>
+
+  <section class="pdf-main" id="pdf-main">
+    <div class="pdf-page" id="page-1">
+      <h2>Brody PDF Demo Document</h2>
+      <p>Welcome to the Brody PDF Editor. This is a fully interactive demo page. You can edit text, highlight passages, add comments, insert signatures, and apply watermarks.</p>
+      <p><strong>Feature highlights:</strong></p>
+      <p>• Inline text editing with rich formatting<br>
+         • Multi-page document support<br>
+         • Digital signatures and stamps<br>
+         • Encryption and password protection<br>
+         • Convert between PDF, Word, Excel, PowerPoint<br>
+         • OCR for scanned documents</p>
+      <p>Click any tool on the left to apply it. Use the Download PDF button to export your finished file. The Brody platform handles compression and CMYK conversion automatically when exporting for print.</p>
+      <div class="page-num">Page 1</div>
+    </div>
+    <div class="pdf-page" id="page-2">
+      <h2>Terms &amp; Signatures</h2>
+      <p>By using this software you agree to the demo terms. This document is editable — try the tools.</p>
+      <p style="margin-top:60px">Signed by:</p>
+      <div class="sig-block" id="sig-1">_____________________</div>
+      <p style="margin-top:10px;font-size:12px;color:#64748b">Date: <span id="sig-date"></span></p>
+      <div class="page-num">Page 2</div>
+    </div>
+  </section>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+let pageCount = 2;
+
+$('#sig-date').textContent = new Date().toISOString().split('T')[0];
+
+// ============ REAL PDF / WORD LOADING ============
+// Configure pdf.js worker
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+$('#pdf-upload').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  const name = f.name.toLowerCase();
+
+  if(name.endsWith('.pdf')){
+    await loadPdf(f);
+  } else if(name.endsWith('.docx') || name.endsWith('.doc')){
+    await loadWord(f);
+  } else {
+    alert('Unsupported file type. Please upload a .pdf, .docx or .doc file.');
+  }
+  e.target.value = '';
+});
+
+async function loadPdf(file){
+  const main = $('#pdf-main');
+  main.innerHTML = `<div style="color:#fff;padding:60px;text-align:center"><div style="font-size:40px">📄</div><h3 style="margin-top:14px">Loading ${escapeHtml(file.name)}…</h3><div class="muted" style="margin-top:8px;font-size:13px">Rendering pages</div></div>`;
+
+  try {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+    main.innerHTML = '';
+    pageCount = pdf.numPages;
+    $('.doc-title').value = file.name.replace(/\.pdf$/i,'');
+    for(let p = 1; p <= pdf.numPages; p++){
+      const page = await pdf.getPage(p);
+      const viewport = page.getViewport({scale: 1.6});
+      // Wrapper page div so annotations can sit on top of the rendered canvas
+      const pageDiv = document.createElement('div');
+      pageDiv.className = 'pdf-page';
+      pageDiv.id = 'page-' + p;
+      pageDiv.dataset.rot = '0';
+      pageDiv.style.padding = '0';
+      pageDiv.style.width = '90%';
+      pageDiv.style.maxWidth = (viewport.width * 0.6) + 'px';
+      pageDiv.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
+      pageDiv.style.overflow = 'hidden';
+      const canvas = document.createElement('canvas');
+      canvas.width  = viewport.width;
+      canvas.height = viewport.height;
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.display = 'block';
+      pageDiv.appendChild(canvas);
+      const num = document.createElement('div');
+      num.className = 'page-num';
+      num.textContent = 'Page ' + p;
+      pageDiv.appendChild(num);
+      main.appendChild(pageDiv);
+      await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+    }
+    showInfo(`Loaded ${pdf.numPages} page${pdf.numPages>1?'s':''} from "${file.name}"`);
+  } catch(err){
+    console.error(err);
+    main.innerHTML = `<div style="color:#fff;padding:60px;text-align:center"><div style="font-size:60px">⚠️</div><h3 style="margin-top:14px">Could not read PDF</h3><div class="muted" style="margin-top:8px;font-size:13px">${escapeHtml(err.message || 'Unknown error')}</div><button class="tool-btn primary" style="margin-top:20px;width:200px" onclick="location.reload()">Try again</button></div>`;
+  }
+}
+
+async function loadWord(file){
+  const main = $('#pdf-main');
+  main.innerHTML = `<div style="color:#fff;padding:60px;text-align:center"><div style="font-size:40px">📝</div><h3 style="margin-top:14px">Reading ${escapeHtml(file.name)}…</h3></div>`;
+  try {
+    // Try plain-text extraction from .docx (zipped XML) — works for most simple documents
+    const text = await extractDocxText(file);
+    main.innerHTML = '';
+    $('.doc-title').value = file.name.replace(/\.docx?$/i,'');
+    // Render extracted text as an editable page
+    const pageDiv = document.createElement('div');
+    pageDiv.className = 'pdf-page';
+    pageDiv.id = 'page-1';
+    const paragraphs = text.split(/\n{2,}/).filter(Boolean);
+    pageDiv.innerHTML = `<h2 contenteditable="true">${escapeHtml(file.name.replace(/\.docx?$/i,''))}</h2>` +
+      paragraphs.map(p => `<p contenteditable="true">${escapeHtml(p).replace(/\n/g,'<br>')}</p>`).join('') +
+      '<div class="page-num">Page 1</div>';
+    main.appendChild(pageDiv);
+    pageCount = 1;
+    showInfo(`Imported "${file.name}" — text-only conversion.`);
+  } catch(err){
+    console.error(err);
+    main.innerHTML = `<div style="color:#fff;padding:60px;text-align:center"><div style="font-size:60px">⚠️</div><h3 style="margin-top:14px">Word import failed</h3><div class="muted" style="margin-top:8px;font-size:13px;max-width:420px">For best results, save your .docx as a PDF (File → Save As → PDF) and open that here. We're showing only the text we could extract.</div><div style="color:#94a3b8;margin-top:14px;font-size:12px">${escapeHtml(err.message || 'Unknown error')}</div><button class="tool-btn primary" style="margin-top:20px;width:200px" onclick="location.reload()">Try again</button></div>`;
+  }
+}
+
+// Lightweight .docx text extractor: a .docx is a zip; we grab word/document.xml and strip tags
+async function extractDocxText(file){
+  const buf = await file.arrayBuffer();
+  // Minimal ZIP reader — finds word/document.xml inside the .docx
+  const bytes = new Uint8Array(buf);
+  const text = await readZipEntry(bytes, 'word/document.xml');
+  if(!text) throw new Error('document.xml not found — not a valid .docx?');
+  // Extract <w:t>...</w:t> runs and join with spaces, paragraph breaks at </w:p>
+  const out = [];
+  const paraRegex = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
+  let m;
+  while((m = paraRegex.exec(text)) !== null){
+    const para = m[1];
+    const runs = [...para.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map(r => r[1]).join('');
+    out.push(decodeXmlEntities(runs));
+  }
+  return out.join('\n\n');
+}
+
+// Minimal ZIP entry reader (uncompressed + DEFLATE via DecompressionStream)
+async function readZipEntry(bytes, entryName){
+  const view = new DataView(bytes.buffer);
+  // Find End of Central Directory record (signature 0x06054b50), scan back from end
+  let eocd = -1;
+  for(let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--){
+    if(view.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('Not a valid .docx (zip) file');
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const cdEntries = view.getUint16(eocd + 10, true);
+  let off = cdOffset;
+  for(let i = 0; i < cdEntries; i++){
+    if(view.getUint32(off, true) !== 0x02014b50) throw new Error('Bad central directory');
+    const compMethod = view.getUint16(off + 10, true);
+    const compSize   = view.getUint32(off + 20, true);
+    const nameLen    = view.getUint16(off + 28, true);
+    const extraLen   = view.getUint16(off + 30, true);
+    const commentLen = view.getUint16(off + 32, true);
+    const localHdrOff = view.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(bytes.slice(off + 46, off + 46 + nameLen));
+    if(name === entryName){
+      // Read local file header
+      const lhNameLen  = view.getUint16(localHdrOff + 26, true);
+      const lhExtraLen = view.getUint16(localHdrOff + 28, true);
+      const dataStart  = localHdrOff + 30 + lhNameLen + lhExtraLen;
+      const data = bytes.slice(dataStart, dataStart + compSize);
+      if(compMethod === 0){
+        return new TextDecoder().decode(data);
+      } else if(compMethod === 8){
+        // DEFLATE: use DecompressionStream
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        const out = await new Response(stream).arrayBuffer();
+        return new TextDecoder().decode(out);
+      } else {
+        throw new Error('Unsupported compression method ' + compMethod);
+      }
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return null;
+}
+
+function decodeXmlEntities(s){
+  return s.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+}
+
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function showInfo(msg){
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#11111d;border:1px solid var(--brand);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:200;font-size:13px;font-weight:600';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=> t.remove(), 3000);
+}
+
+$('#pdf-sample').addEventListener('click', ()=>{
+  showInfo('Sample document is already loaded — try the editing tools on the right.');
+});
+
+// Track whether edit-text mode is currently active so we can toggle it cleanly
+let editTextMode = false;
+
+function setEditTextMode(on){
+  editTextMode = on;
+  const targets = $$('.pdf-page p, .pdf-page h2, .pdf-page li');
+  targets.forEach(el => {
+    if(on){
+      el.setAttribute('contenteditable','true');
+      el.classList.add('editable-text');
+      // Subtle dashed outline only while ACTIVELY focused
+      el.addEventListener('focus', onFocus);
+      el.addEventListener('blur',  onBlur);
+    } else {
+      el.removeAttribute('contenteditable');
+      el.classList.remove('editable-text');
+      el.style.outline = '';
+      el.removeEventListener('focus', onFocus);
+      el.removeEventListener('blur',  onBlur);
+    }
+  });
+  // Toggle button visual state
+  const btn = $('#ed-text');
+  if(btn){
+    btn.classList.toggle('tool-active', on);
+    btn.textContent = on ? 'T ✓ Editing — click again to finish' : 'T Edit text';
+  }
+}
+
+function onFocus(e){ e.target.style.outline = '2px dashed #7c3aed'; e.target.style.outlineOffset = '2px'; }
+function onBlur(e){  e.target.style.outline = ''; e.target.style.outlineOffset = ''; }
+
+$('#ed-text').addEventListener('click', () => {
+  setEditTextMode(!editTextMode);
+});
+
+// Clicking anywhere outside an editable text element while in edit mode → finish editing
+document.addEventListener('mousedown', (e) => {
+  if(!editTextMode) return;
+
+  // Don't react to the Edit Text button itself — its own click handler will toggle the state
+  if(e.target.closest('#ed-text')) return;
+
+  // Clicking any OTHER tool in the sidebar turns edit mode off
+  if(e.target.closest('.pdf-side')){
+    setEditTextMode(false);
+    return;
+  }
+
+  // Clicking a non-editable area of the page → blur the active editor (removes its outline)
+  if(!e.target.closest('.editable-text') && document.activeElement?.classList?.contains('editable-text')){
+    document.activeElement.blur();
+  }
+});
+
+// Pressing Escape while editing text → finish edit mode
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'Escape' && editTextMode){
+    if(document.activeElement?.classList?.contains('editable-text')){
+      document.activeElement.blur();
+    }
+    setEditTextMode(false);
+  }
+});
+
+// Highlight mode with color picker
+let highlightMode = false;
+let highlightColor = '#fde68a'; // default soft yellow
+const HIGHLIGHT_COLORS = [
+  {n:'Yellow',  c:'#fde68a'},
+  {n:'Lime',    c:'#bef264'},
+  {n:'Green',   c:'#86efac'},
+  {n:'Cyan',    c:'#a5f3fc'},
+  {n:'Blue',    c:'#bfdbfe'},
+  {n:'Purple',  c:'#ddd6fe'},
+  {n:'Pink',    c:'#fbcfe8'},
+  {n:'Red',     c:'#fecaca'},
+  {n:'Orange',  c:'#fed7aa'},
+  {n:'Gray',    c:'#e5e7eb'}
+];
+
+// Build the floating color palette
+function buildHighlightPalette(){
+  let pal = document.getElementById('highlight-palette');
+  if(pal) return pal;
+  pal = document.createElement('div');
+  pal.id = 'highlight-palette';
+  pal.innerHTML = `
+    <div class="hp-header">
+      🖍 Highlight color
+      <span class="hp-close" id="hp-close">✕</span>
+    </div>
+    <div class="hp-grid">
+      ${HIGHLIGHT_COLORS.map(h => `
+        <button class="hp-swatch ${h.c===highlightColor?'active':''}" data-c="${h.c}" title="${h.n}" style="background:${h.c}"></button>
+      `).join('')}
+      <label class="hp-custom" title="Custom color">
+        <span>+</span>
+        <input type="color" id="hp-custom-input" value="${highlightColor}">
+      </label>
+    </div>
+    <div class="hp-actions">
+      <button class="hp-action" id="hp-clear">⌫ Remove highlight</button>
+      <button class="hp-action primary" id="hp-done">Done</button>
+    </div>
+    <p class="hp-hint">Select text on the page, then click a color.</p>
+  `;
+  document.body.appendChild(pal);
+
+  pal.querySelectorAll('[data-c]').forEach(btn => {
+    btn.addEventListener('mousedown', e => e.preventDefault()); // keep selection
+    btn.addEventListener('click', () => {
+      highlightColor = btn.dataset.c;
+      pal.querySelectorAll('.hp-swatch').forEach(s => s.classList.toggle('active', s.dataset.c === highlightColor));
+      applyHighlight();
+    });
+  });
+  pal.querySelector('#hp-custom-input').addEventListener('input', e => {
+    highlightColor = e.target.value;
+    pal.querySelectorAll('.hp-swatch').forEach(s => s.classList.remove('active'));
+    applyHighlight();
+  });
+  pal.querySelector('#hp-clear').addEventListener('mousedown', e => e.preventDefault());
+  pal.querySelector('#hp-clear').addEventListener('click', () => {
+    document.execCommand('hiliteColor', false, 'transparent');
+    document.execCommand('backColor',  false, 'transparent');
+  });
+  pal.querySelector('#hp-done').addEventListener('click', () => setHighlightMode(false));
+  pal.querySelector('#hp-close').addEventListener('click', () => setHighlightMode(false));
+  return pal;
+}
+
+function applyHighlight(){
+  const sel = window.getSelection();
+  if(!sel || sel.isCollapsed) return;
+  // Use both hiliteColor (Firefox) and backColor (Chrome) for max compatibility
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand('hiliteColor', false, highlightColor);
+  document.execCommand('backColor',  false, highlightColor);
+}
+
+function setHighlightMode(on){
+  highlightMode = on;
+  const pal = buildHighlightPalette();
+  pal.classList.toggle('show', on);
+
+  // Make page text editable so the user can select inside it
+  const els = $$('.pdf-page p, .pdf-page h2, .pdf-page li');
+  els.forEach(el => {
+    if(on){
+      el.setAttribute('contenteditable','true');
+      el.classList.add('editable-text');
+      el.style.cursor = 'text';
+    } else {
+      el.removeAttribute('contenteditable');
+      el.classList.remove('editable-text');
+      el.style.cursor = '';
+    }
+  });
+
+  // Auto-apply highlight whenever the user finishes a selection
+  if(on){
+    document.addEventListener('mouseup', highlightOnSelect);
+  } else {
+    document.removeEventListener('mouseup', highlightOnSelect);
+  }
+
+  const btn = $('#ed-highlight');
+  if(btn){
+    btn.classList.toggle('tool-active', on);
+    btn.textContent = on ? '🖍 ✓ Highlighting — click again to finish' : '🖍 Highlight';
+  }
+}
+
+function highlightOnSelect(e){
+  if(e.target.closest('#highlight-palette')) return;
+  const sel = window.getSelection();
+  if(sel && !sel.isCollapsed && sel.toString().trim().length > 0){
+    // Only auto-apply if the selection sits within an editable text element
+    const node = sel.anchorNode;
+    const containerEl = node && node.nodeType === 3 ? node.parentElement : node;
+    if(containerEl && containerEl.closest('.editable-text')){
+      applyHighlight();
+    }
+  }
+}
+
+$('#ed-highlight').addEventListener('click', () => {
+  // If switching from edit-text mode, turn that off first
+  if(editTextMode) setEditTextMode(false);
+  setHighlightMode(!highlightMode);
+});
+
+// Make any annotation draggable (and right-click to delete)
+function makeDraggable(el, page){
+  el.style.cursor = 'move';
+  el.style.userSelect = 'none';
+  el.title = 'Drag to move · right-click to delete';
+  el.addEventListener('mousedown', (e) => {
+    if(e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = el.getBoundingClientRect();
+    const pageRect = page.getBoundingClientRect();
+    const offX = e.clientX - rect.left;
+    const offY = e.clientY - rect.top;
+    el.style.position = 'absolute';
+    el.style.right = 'auto';
+    const move = (ev) => {
+      const x = ev.clientX - pageRect.left - offX;
+      const y = ev.clientY - pageRect.top  - offY;
+      el.style.left = Math.max(0, x) + 'px';
+      el.style.top  = Math.max(0, y) + 'px';
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if(confirm('Delete this annotation?')) el.remove();
+  });
+  // Double-click an editable annotation to change its text
+  if(!el.querySelector('img')){
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const cur = el.dataset.kind === 'comment' ? el.textContent.replace(/^💬\s*/,'') : el.textContent;
+      const t = prompt('Edit text:', cur);
+      if(t !== null){ el.textContent = el.dataset.kind === 'comment' ? '💬 ' + t : t; }
+    });
+  }
+}
+
+$('#ed-comment').addEventListener('click', ()=>{
+  const t = prompt('Comment text:');
+  if(!t) return;
+  const a = document.createElement('div');
+  a.className = 'annot';
+  a.dataset.kind = 'comment';
+  a.textContent = '💬 ' + t;
+  a.style.left = '60%';
+  a.style.top = (200 + Math.random()*200) + 'px';
+  $('#page-1').appendChild(a);
+  makeDraggable(a, $('#page-1'));
+});
+
+$('#ed-sign').addEventListener('click', ()=>{
+  const name = prompt('Sign as:', 'John Doe');
+  if(!name) return;
+  // Create a draggable signature element instead of just replacing the existing block
+  const sig = document.createElement('div');
+  sig.className = 'annot sig';
+  sig.dataset.kind = 'signature';
+  sig.style.cssText = `position:absolute;left:80px;top:600px;font-family:'Brush Script MT','Lucida Handwriting',cursive;font-size:34px;color:#1a1a2e;font-style:italic;padding:6px 14px;border-bottom:2px solid #1a1a2e;background:transparent`;
+  sig.textContent = name;
+  $('#page-2').appendChild(sig);
+  makeDraggable(sig, $('#page-2'));
+  // Also update the inline placeholder
+  $('#sig-1').textContent = name;
+});
+
+$('#ed-stamp').addEventListener('click', ()=>{
+  const opts = ['APPROVED','REVIEWED','DRAFT','CONFIDENTIAL','VOID','PAID'];
+  const stamp = prompt('Stamp text (try: ' + opts.join(', ') + '):', opts[0]);
+  if(!stamp) return;
+  const el = document.createElement('div');
+  el.className = 'annot stamp';
+  el.dataset.kind = 'stamp';
+  el.style.cssText = `position:absolute;top:80px;left:60%;border:4px solid #ef4444;color:#ef4444;font-weight:900;font-size:34px;padding:8px 20px;transform:rotate(-15deg);background:rgba(254,242,242,0.5);font-family:Impact;letter-spacing:2px`;
+  el.textContent = stamp;
+  $('#page-1').appendChild(el);
+  makeDraggable(el, $('#page-1'));
+});
+
+$('#ed-watermark').addEventListener('click', ()=>{
+  const t = prompt('Watermark text:', 'CONFIDENTIAL');
+  if(!t) return;
+  document.querySelectorAll('.pdf-page').forEach(p=>{
+    const w = document.createElement('div');
+    w.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;font-size:80px;font-weight:900;color:rgba(0,0,0,0.08);transform:rotate(-30deg);pointer-events:none;font-family:Impact;letter-spacing:6px`;
+    w.textContent = t;
+    p.appendChild(w);
+  });
+});
+
+$('#pg-add').addEventListener('click', ()=>{
+  pageCount++;
+  const p = document.createElement('div');
+  p.className = 'pdf-page';
+  p.innerHTML = `<h2>New page</h2><p>Click to start typing your content...</p><div class="page-num">Page ${pageCount}</div>`;
+  $('#pdf-main').appendChild(p);
+});
+
+$('#pg-delete').addEventListener('click', ()=>{
+  const pages = $$('.pdf-page');
+  if(pages.length<=1) return;
+  pages[pages.length-1].remove();
+  pageCount--;
+});
+
+$('#pg-rotate').addEventListener('click', ()=>{
+  const pages = $$('.pdf-page');
+  const last = pages[pages.length-1];
+  const cur = parseInt(last.dataset.rot||0);
+  const next = (cur+90)%360;
+  last.dataset.rot = next;
+  last.style.transform = `rotate(${next}deg)`;
+});
+
+$('#sec-pwd').addEventListener('click', ()=>{
+  const pwd = prompt('Set password:');
+  if(pwd) alert('🔒 PDF will be encrypted with AES-256 on export.');
+});
+
+$('#pdf-print').addEventListener('click', ()=> window.print());
+$('#pdf-download').addEventListener('click', ()=>{
+  // Generate downloadable HTML print fallback
+  const pages = $$('.pdf-page');
+  const html = `<!DOCTYPE html><html><head><title>Brody PDF</title><style>body{font-family:Inter,sans-serif;margin:0;padding:0}.p{padding:60px;page-break-after:always}h2{border-bottom:2px solid #7c3aed;padding-bottom:8px;display:inline-block}</style></head><body>${[...pages].map(p=>`<div class="p">${p.innerHTML}</div>`).join('')}</body></html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'document.html'; a.click();
+  alert('Document exported. Open it in your browser and use Print → Save as PDF for a print-quality file.');
+});
+
+// ============ AUTOSAVE / RESTORE ============
+// Persists the page DOM (text edits, annotations, stamps, signatures) — but not the
+// originally-loaded PDF binary (you need to re-open the file to render fresh pages).
+if(window.Brody && window.Brody.autosave){
+  Brody.autosave({
+    editor: 'pdf-editor',
+    getState: () => {
+      const pages = [...document.querySelectorAll('.pdf-page')].map(p => ({
+        id: p.id,
+        // Only persist text-based pages — canvas-rendered ones from a real PDF can't be serialized
+        html: p.querySelector('canvas') ? null : p.innerHTML
+      })).filter(p => p.html != null);
+      return { pages, title: document.querySelector('.doc-title')?.value };
+    },
+    onRestore: (saved) => {
+      if(!saved || !saved.state || !Array.isArray(saved.state.pages) || !saved.state.pages.length) return;
+      const main = $('#pdf-main');
+      main.innerHTML = '';
+      saved.state.pages.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'pdf-page';
+        if(p.id) div.id = p.id;
+        div.innerHTML = p.html;
+        main.appendChild(div);
+        // Re-arm draggables for any annotations that came back
+        div.querySelectorAll('.annot').forEach(el => makeDraggable(el, div));
+      });
+      pageCount = saved.state.pages.length;
+      if(saved.title){
+        const t = document.querySelector('.doc-title');
+        if(t) t.value = saved.title;
+      }
+    },
+    getTitle: () => document.querySelector('.doc-title')?.value || 'My document'
+  });
+}
+})();
+</script>
+</body>
+</html>

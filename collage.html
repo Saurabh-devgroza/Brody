@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Photo Collage</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.cg-shell{display:grid;grid-template-columns:280px 1fr 300px;height:calc(100vh - 54px)}
+.cg-side{background:#191929;padding:14px;overflow-y:auto}
+.cg-side.right{border-left:1px solid var(--line)}
+.cg-side.left{border-right:1px solid var(--line)}
+.cg-stage{background:#0b0b17;display:grid;place-items:center;padding:30px;overflow:auto;position:relative}
+.cg-canvas{background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);position:relative;overflow:hidden}
+.cg-canvas svg{display:block;width:100%;height:100%}
+.frame{cursor:move;position:absolute}
+.frame.selected{outline:3px solid #7c3aed;outline-offset:2px}
+.frame svg{display:block;width:100%;height:100%;overflow:visible}
+.frame .frame-handle{position:absolute;width:14px;height:14px;background:#fff;border:2px solid #7c3aed;border-radius:3px;display:none}
+.frame.selected .frame-handle{display:block}
+.frame .frame-handle.se{right:-7px;bottom:-7px;cursor:nwse-resize}
+.frame .frame-handle.sw{left:-7px;bottom:-7px;cursor:nesw-resize}
+.frame .frame-handle.nw{left:-7px;top:-7px;cursor:nwse-resize}
+.frame .frame-handle.ne{right:-7px;top:-7px;cursor:nesw-resize}
+.frame .frame-rot{position:absolute;left:50%;top:-30px;transform:translateX(-50%);width:18px;height:18px;background:#7c3aed;border:2px solid #fff;border-radius:50%;cursor:grab;display:none}
+.frame.selected .frame-rot{display:block}
+.frame .frame-del{position:absolute;right:-10px;top:-10px;width:22px;height:22px;background:#ef4444;color:#fff;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:12px;cursor:pointer;z-index:5}
+.frame.selected .frame-del{display:flex}
+
+/* Frame layouts */
+.layout-tile{aspect-ratio:1;background:#22223a;border-radius:8px;padding:6px;display:grid;gap:3px;cursor:pointer;border:2px solid transparent;position:relative}
+.layout-tile:hover, .layout-tile.active{border-color:var(--brand)}
+.layout-tile > div{background:#fff;border-radius:2px}
+.layout-tile .name{position:absolute;bottom:-18px;left:0;right:0;font-size:9px;color:var(--muted);text-align:center}
+.layout-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;row-gap:24px}
+
+/* Custom-mode shape tiles */
+.shape-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shape-tile{aspect-ratio:1;background:#22223a;border-radius:8px;cursor:pointer;display:grid;place-items:center;color:#fff;font-size:24px;border:1px solid var(--line);transition:transform .15s}
+.shape-tile:hover{transform:scale(1.08);border-color:var(--brand);background:#2c2c46}
+.shape-tile .lbl{font-size:9px;color:var(--muted);margin-top:2px;display:block;text-align:center;line-height:1}
+.mode-switch{display:flex;background:#22223a;border-radius:8px;padding:4px;margin-bottom:14px;gap:4px}
+.mode-switch button{flex:1;padding:8px;border-radius:6px;background:transparent;color:var(--muted);font-weight:700;font-size:13px;cursor:pointer;border:none}
+.mode-switch button.active{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+.frame-tools{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.frame-tools button{flex:1;min-width:48%;padding:8px;background:#22223a;color:#fff;border-radius:6px;font-size:12px;cursor:pointer;border:none;font-weight:600}
+.frame-tools button:hover{background:#2c2c46}
+.upload-frame-input{display:none}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Photo Collage</span>
+  <input class="doc-title" value="My collage" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="cg-clear">🗑 Clear</button>
+  <button class="top-btn primary" id="cg-download">⬇ Download PNG</button>
+</div>
+
+<div class="cg-shell">
+  <aside class="cg-side left">
+    <div class="mode-switch">
+      <button class="active" data-mode="grid">▦ Grid</button>
+      <button data-mode="custom">✨ Custom</button>
+    </div>
+
+    <div id="grid-mode-panel">
+      <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">PRESET LAYOUTS</h4>
+      <div class="layout-grid" id="layouts"></div>
+    </div>
+
+    <div id="custom-mode-panel" style="display:none">
+      <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">ADD A FRAME</h4>
+      <p class="muted" style="font-size:11px;margin-bottom:10px">Click a shape to drop it on the canvas. Then click the frame to upload a photo.</p>
+      <div class="shape-tiles" id="shape-tiles"></div>
+      <div class="frame-tools">
+        <button id="frame-bring-front">⤴ Front</button>
+        <button id="frame-send-back">⤵ Back</button>
+        <button id="frame-duplicate">📋 Duplicate</button>
+        <button id="frame-rotate90">↻ Rotate 90°</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="cg-stage" id="cg-stage">
+    <div class="cg-canvas" id="cg-canvas" style="width:600px;height:600px">
+      <!-- Background -->
+      <div id="cg-bg-layer" style="position:absolute;inset:0;background:#fff"></div>
+      <!-- Frames live here in custom mode -->
+      <div id="cg-frames" style="position:absolute;inset:0"></div>
+      <!-- Grid container for preset mode -->
+      <div id="cg-grid" style="display:grid;width:100%;height:100%;padding:var(--gap,8px);gap:var(--gap,8px);box-sizing:border-box"></div>
+    </div>
+    <input type="file" id="cg-upload" accept="image/*" style="display:none">
+  </section>
+
+  <aside class="cg-side right">
+    <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">CANVAS</h4>
+    <div class="prop-row"><label>Width</label><input type="number" id="cg-w" value="800"></div>
+    <div class="prop-row"><label>Height</label><input type="number" id="cg-h" value="800"></div>
+    <div class="prop-row"><label>Background</label><input type="color" id="cg-bg" value="#ffffff" style="width:100%;height:36px;border-radius:6px"></div>
+
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">SPACING (grid mode)</h4>
+    <input type="range" min="0" max="40" value="8" id="cg-gap" style="width:100%">
+    <h4 style="font-size:12px;color:var(--muted);margin:14px 0 10px">CORNER RADIUS</h4>
+    <input type="range" min="0" max="40" value="6" id="cg-radius" style="width:100%">
+
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">SELECTED FRAME</h4>
+    <div id="frame-props" class="muted" style="font-size:12px">Click a frame in custom mode to see properties.</div>
+  </aside>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+
+let mode = 'grid';
+let frames = []; // {id, shape, x, y, w, h, rot, image, color}
+let nextId = 1;
+let selectedFrame = null;
+let pendingSlot = null; // for grid mode upload
+
+// ----- GRID MODE -----
+const collageGrid = $('#cg-grid');
+const layouts = [
+  {n:'2x2',  cols:'1fr 1fr', rows:'1fr 1fr', cells:4},
+  {n:'1+2',  cols:'1fr 1fr', rows:'1fr 1fr', special:'1+2'},
+  {n:'3 horiz', cols:'1fr 1fr 1fr', rows:'1fr', cells:3},
+  {n:'3 vert',  cols:'1fr', rows:'1fr 1fr 1fr', cells:3},
+  {n:'3x3',  cols:'1fr 1fr 1fr', rows:'1fr 1fr 1fr', cells:9},
+  {n:'L-shape', cols:'2fr 1fr', rows:'1fr 1fr', special:'L'},
+  {n:'2x3',  cols:'1fr 1fr', rows:'1fr 1fr 1fr', cells:6},
+  {n:'big+4', cols:'1fr 1fr 1fr', rows:'1fr 1fr 1fr', special:'big4'}
+];
+
+function renderLayouts(){
+  const wrap = $('#layouts');
+  wrap.innerHTML = '';
+  layouts.forEach((L,i)=>{
+    const t = document.createElement('div');
+    t.className = 'layout-tile' + (i===0?' active':'');
+    t.style.gridTemplateColumns = L.cols;
+    t.style.gridTemplateRows = L.rows;
+    const html = [];
+    if(L.special==='1+2') html.push('<div style="grid-row:span 2"></div><div></div><div></div>');
+    else if(L.special==='L') html.push('<div style="grid-row:span 2"></div><div></div><div></div>');
+    else if(L.special==='big4') html.push('<div style="grid-column:span 2;grid-row:span 2"></div><div></div><div></div><div></div><div></div>');
+    else for(let j=0;j<L.cells;j++) html.push('<div></div>');
+    t.innerHTML = html.join('') + `<span class="name">${L.n}</span>`;
+    t.addEventListener('click', ()=>{
+      $$('.layout-tile').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      buildGridLayout(L);
+    });
+    wrap.appendChild(t);
+  });
+}
+function buildGridLayout(L){
+  collageGrid.style.gridTemplateColumns = L.cols;
+  collageGrid.style.gridTemplateRows = L.rows;
+  collageGrid.innerHTML = '';
+  const palette = [
+    'linear-gradient(135deg,#a78bfa,#ec4899)',
+    'linear-gradient(135deg,#06b6d4,#3b82f6)',
+    'linear-gradient(135deg,#f59e0b,#ef4444)',
+    'linear-gradient(135deg,#10b981,#06b6d4)',
+    'linear-gradient(135deg,#facc15,#fb7185)',
+    'linear-gradient(135deg,#22d3ee,#a3e635)',
+    'linear-gradient(135deg,#fb923c,#f43f5e)',
+    'linear-gradient(135deg,#8b5cf6,#06b6d4)',
+    'linear-gradient(135deg,#ec4899,#facc15)'
+  ];
+  const make = (style={}, i=0)=>{
+    const d = document.createElement('div');
+    Object.assign(d.style, style);
+    d.style.background = palette[i % palette.length];
+    d.style.borderRadius = $('#cg-radius').value + 'px';
+    d.style.backgroundSize = 'cover';
+    d.style.backgroundPosition = 'center';
+    d.style.cursor = 'pointer';
+    d.style.display = 'grid';
+    d.style.placeItems = 'center';
+    d.style.color = '#fff';
+    d.style.fontSize = '24px';
+    d.textContent = '🖼';
+    d.addEventListener('click', () => { pendingSlot = d; $('#cg-upload').click(); });
+    collageGrid.appendChild(d);
+  };
+  if(L.special==='1+2'){ make({gridRow:'span 2'},0); make({},1); make({},2); }
+  else if(L.special==='L'){ make({gridRow:'span 2'},0); make({},1); make({},2); }
+  else if(L.special==='big4'){ make({gridColumn:'span 2',gridRow:'span 2'},0); for(let i=1;i<6;i++) make({},i); }
+  else { for(let i=0;i<L.cells;i++) make({},i); }
+}
+
+// ----- SHAPES (for custom mode) -----
+// Each entry has a function that returns the SVG inner-content for the clip path,
+// using a 0-1000 unit space; we scale it to fit the frame.
+const SHAPES = {
+  rect:    { n:'Rectangle', glyph:'▭', path: () => `<rect x="0" y="0" width="1000" height="1000" rx="20"/>` },
+  rounded: { n:'Rounded',   glyph:'▢', path: () => `<rect x="0" y="0" width="1000" height="1000" rx="160"/>` },
+  circle:  { n:'Circle',    glyph:'●', path: () => `<circle cx="500" cy="500" r="500"/>` },
+  oval:    { n:'Oval',      glyph:'⬭', path: () => `<ellipse cx="500" cy="500" rx="500" ry="380"/>` },
+  triangle:{ n:'Triangle',  glyph:'▲', path: () => `<polygon points="500,0 1000,1000 0,1000"/>` },
+  diamond: { n:'Diamond',   glyph:'◆', path: () => `<polygon points="500,0 1000,500 500,1000 0,500"/>` },
+  hexagon: { n:'Hexagon',   glyph:'⬢', path: () => `<polygon points="250,67 750,67 1000,500 750,933 250,933 0,500"/>` },
+  pentagon:{ n:'Pentagon',  glyph:'⬠', path: () => `<polygon points="500,0 1000,382 809,1000 191,1000 0,382"/>` },
+  star:    { n:'Star',      glyph:'★', path: () => {
+    let pts=''; const cx=500,cy=500,R=500,r=200;
+    for(let i=0;i<10;i++){
+      const a = -Math.PI/2 + i*Math.PI/5;
+      const rr = i%2===0 ? R : r;
+      pts += `${(cx+Math.cos(a)*rr).toFixed(1)},${(cy+Math.sin(a)*rr).toFixed(1)} `;
+    }
+    return `<polygon points="${pts.trim()}"/>`;
+  }},
+  heart:   { n:'Heart',     glyph:'♥', path: () => `<path d="M500,900 C250,700 0,500 0,300 C0,150 150,50 300,50 C400,50 470,100 500,200 C530,100 600,50 700,50 C850,50 1000,150 1000,300 C1000,500 750,700 500,900 Z"/>` },
+  blob:    { n:'Blob',      glyph:'☁', path: () => `<path d="M150,500 C100,300 250,100 450,150 C600,50 850,150 880,350 C950,500 850,750 650,800 C500,900 250,850 180,700 C100,650 100,580 150,500 Z"/>` },
+  arch:    { n:'Arch',      glyph:'⌒', path: () => `<path d="M0,1000 L0,500 C0,224 224,0 500,0 C776,0 1000,224 1000,500 L1000,1000 Z"/>` },
+};
+
+function renderShapeTiles(){
+  const wrap = $('#shape-tiles');
+  wrap.innerHTML = '';
+  Object.entries(SHAPES).forEach(([key, shape]) => {
+    const t = document.createElement('div');
+    t.className = 'shape-tile';
+    t.innerHTML = `${shape.glyph}<span class="lbl">${shape.n}</span>`;
+    t.addEventListener('click', () => addFrame(key));
+    wrap.appendChild(t);
+  });
+}
+
+// ----- FRAME OBJECT (custom mode) -----
+function addFrame(shape, opts={}){
+  const id = nextId++;
+  const canvas = $('#cg-canvas');
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const frame = {
+    id, shape,
+    x: opts.x ?? (cw/2 - 100 + (frames.length%3)*20),
+    y: opts.y ?? (ch/2 - 100 + (frames.length%3)*20),
+    w: opts.w ?? 220,
+    h: opts.h ?? 220,
+    rot: opts.rot ?? 0,
+    image: opts.image || null,
+    color: opts.color || randomPaletteColor(),
+    borderColor: opts.borderColor || 'transparent',
+    borderWidth: opts.borderWidth || 0
+  };
+  frames.push(frame);
+  selectedFrame = frame;
+  renderFrames();
+  renderFrameProps();
+}
+function randomPaletteColor(){
+  const c = ['#a78bfa','#ec4899','#06b6d4','#facc15','#10b981','#3b82f6','#fb7185','#22d3ee','#f59e0b','#8b5cf6'];
+  return c[Math.floor(Math.random()*c.length)];
+}
+
+function renderFrames(){
+  const wrap = $('#cg-frames');
+  wrap.innerHTML = '';
+  frames.forEach(f => wrap.appendChild(renderFrame(f)));
+}
+
+function renderFrame(f){
+  const shape = SHAPES[f.shape];
+  const el = document.createElement('div');
+  el.className = 'frame' + (selectedFrame && selectedFrame.id === f.id ? ' selected' : '');
+  el.dataset.id = f.id;
+  el.style.left = f.x + 'px';
+  el.style.top  = f.y + 'px';
+  el.style.width  = f.w + 'px';
+  el.style.height = f.h + 'px';
+  el.style.transform = `rotate(${f.rot}deg)`;
+
+  const clipId = 'clip-' + f.id;
+  const fill = f.image
+    ? `<image href="${f.image}" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect x="0" y="0" width="1000" height="1000" fill="${f.color}"/>`;
+  const icon = f.image ? '' : `<text x="500" y="540" text-anchor="middle" font-size="180" fill="#fff" font-family="Arial">🖼</text>`;
+  const border = f.borderWidth > 0 ? `<g fill="none" stroke="${f.borderColor}" stroke-width="${f.borderWidth*10}">${shape.path()}</g>` : '';
+
+  el.innerHTML = `
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="none">
+      <defs>
+        <clipPath id="${clipId}">${shape.path()}</clipPath>
+      </defs>
+      <g clip-path="url(#${clipId})">
+        ${fill}
+        ${icon}
+      </g>
+      ${border}
+    </svg>
+    <div class="frame-handle nw"></div>
+    <div class="frame-handle ne"></div>
+    <div class="frame-handle sw"></div>
+    <div class="frame-handle se"></div>
+    <div class="frame-rot"></div>
+    <div class="frame-del" title="Delete frame">✕</div>
+  `;
+
+  // Click → select + upload
+  el.addEventListener('mousedown', (e) => {
+    if(e.target.classList.contains('frame-handle')) return startResize(e, f, el);
+    if(e.target.classList.contains('frame-rot')) return startRotate(e, f, el);
+    if(e.target.classList.contains('frame-del')){ e.stopPropagation(); deleteFrame(f); return; }
+    selectedFrame = f;
+    renderFrames();
+    renderFrameProps();
+    startDrag(e, f, el);
+  });
+  // Double click → upload photo
+  el.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    pendingSlot = { frameId: f.id };
+    $('#cg-upload').click();
+  });
+  return el;
+}
+
+function startDrag(e, f, el){
+  e.preventDefault();
+  const startX = e.clientX, startY = e.clientY;
+  const ox = f.x, oy = f.y;
+  let moved = false;
+  const move = (ev) => {
+    f.x = ox + (ev.clientX - startX);
+    f.y = oy + (ev.clientY - startY);
+    el.style.left = f.x + 'px';
+    el.style.top  = f.y + 'px';
+    moved = true;
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+    // If they just clicked (no drag) and no image, open upload
+    if(!moved && !f.image){
+      pendingSlot = { frameId: f.id };
+      $('#cg-upload').click();
+    }
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+}
+
+function startResize(e, f, el){
+  e.preventDefault(); e.stopPropagation();
+  const corner = e.target.classList.contains('nw') ? 'nw' : e.target.classList.contains('ne') ? 'ne' : e.target.classList.contains('sw') ? 'sw' : 'se';
+  const sx = e.clientX, sy = e.clientY;
+  const ox = f.x, oy = f.y, ow = f.w, oh = f.h;
+  const move = (ev) => {
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if(corner === 'se'){ f.w = Math.max(30, ow + dx); f.h = Math.max(30, oh + dy); }
+    if(corner === 'sw'){ f.x = ox + dx; f.w = Math.max(30, ow - dx); f.h = Math.max(30, oh + dy); }
+    if(corner === 'ne'){ f.y = oy + dy; f.w = Math.max(30, ow + dx); f.h = Math.max(30, oh - dy); }
+    if(corner === 'nw'){ f.x = ox + dx; f.y = oy + dy; f.w = Math.max(30, ow - dx); f.h = Math.max(30, oh - dy); }
+    el.style.left = f.x + 'px'; el.style.top = f.y + 'px';
+    el.style.width = f.w + 'px'; el.style.height = f.h + 'px';
+    renderFrameProps();
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+}
+
+function startRotate(e, f, el){
+  e.preventDefault(); e.stopPropagation();
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
+  const move = (ev) => {
+    const ang = Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180/Math.PI + 90;
+    f.rot = Math.round(ang);
+    el.style.transform = `rotate(${f.rot}deg)`;
+    renderFrameProps();
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+}
+
+function deleteFrame(f){
+  frames = frames.filter(x => x.id !== f.id);
+  if(selectedFrame && selectedFrame.id === f.id) selectedFrame = null;
+  renderFrames();
+  renderFrameProps();
+}
+
+function renderFrameProps(){
+  const wrap = $('#frame-props');
+  if(!selectedFrame){
+    wrap.className = 'muted';
+    wrap.style.fontSize = '12px';
+    wrap.innerHTML = mode === 'custom' ? 'Click a frame to edit its properties.' : 'Switch to Custom mode to add shape frames.';
+    return;
+  }
+  const f = selectedFrame;
+  wrap.className = '';
+  wrap.style.fontSize = '';
+  wrap.innerHTML = `
+    <div class="prop-row"><label>Shape</label>
+      <select id="prop-shape">
+        ${Object.entries(SHAPES).map(([k,s])=>`<option value="${k}" ${f.shape===k?'selected':''}>${s.glyph} ${s.n}</option>`).join('')}
+      </select>
+    </div>
+    <div class="prop-row"><label>X</label><input type="number" id="prop-x" value="${Math.round(f.x)}"></div>
+    <div class="prop-row"><label>Y</label><input type="number" id="prop-y" value="${Math.round(f.y)}"></div>
+    <div class="prop-row"><label>W</label><input type="number" id="prop-w" value="${Math.round(f.w)}"></div>
+    <div class="prop-row"><label>H</label><input type="number" id="prop-h" value="${Math.round(f.h)}"></div>
+    <div class="prop-row"><label>Rotate</label><input type="range" min="-180" max="180" id="prop-rot" value="${f.rot}"><span>${f.rot}°</span></div>
+    <div class="prop-row"><label>Fill</label><input type="color" id="prop-color" value="${f.color}"></div>
+    <div class="prop-row"><label>Border</label><input type="color" id="prop-border" value="${f.borderColor==='transparent'?'#000000':f.borderColor}"></div>
+    <div class="prop-row"><label>Border W</label><input type="number" id="prop-bw" value="${f.borderWidth}" min="0" max="20"></div>
+    <button class="top-btn primary" id="prop-upload" style="width:100%;margin-top:8px;padding:10px">📁 Upload photo</button>
+    <button class="top-btn" id="prop-clear" style="width:100%;margin-top:6px;padding:10px;background:#22223a">🗑 Remove photo</button>
+  `;
+  const bind = (id, prop, parse) => {
+    const el = wrap.querySelector('#'+id);
+    if(!el) return;
+    el.addEventListener('input', () => {
+      const v = parse ? parse(el.value) : el.value;
+      f[prop] = v;
+      renderFrames();
+      // Re-render props but keep focus
+      const active = document.activeElement?.id;
+      renderFrameProps();
+      if(active) wrap.querySelector('#'+active)?.focus();
+    });
+  };
+  bind('prop-shape','shape');
+  bind('prop-x','x', parseFloat);
+  bind('prop-y','y', parseFloat);
+  bind('prop-w','w', parseFloat);
+  bind('prop-h','h', parseFloat);
+  bind('prop-rot','rot', parseFloat);
+  bind('prop-color','color');
+  bind('prop-border','borderColor');
+  bind('prop-bw','borderWidth', parseFloat);
+  wrap.querySelector('#prop-upload').addEventListener('click', () => {
+    pendingSlot = { frameId: f.id };
+    $('#cg-upload').click();
+  });
+  wrap.querySelector('#prop-clear').addEventListener('click', () => {
+    f.image = null;
+    renderFrames();
+  });
+}
+
+// ----- UPLOAD WIRING -----
+$('#cg-upload').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    if(pendingSlot && pendingSlot.frameId !== undefined){
+      const frame = frames.find(x => x.id === pendingSlot.frameId);
+      if(frame){ frame.image = ev.target.result; renderFrames(); }
+    } else if(pendingSlot instanceof HTMLElement){
+      pendingSlot.style.background = `url(${ev.target.result}) center/cover`;
+      pendingSlot.style.borderRadius = $('#cg-radius').value + 'px';
+      pendingSlot.textContent = '';
+    }
+    pendingSlot = null;
+  };
+  r.readAsDataURL(f);
+  e.target.value = '';
+});
+
+// ----- MODE SWITCH -----
+$$('.mode-switch button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    mode = btn.dataset.mode;
+    $$('.mode-switch button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    $('#grid-mode-panel').style.display = mode === 'grid' ? '' : 'none';
+    $('#custom-mode-panel').style.display = mode === 'custom' ? '' : 'none';
+    $('#cg-grid').style.display = mode === 'grid' ? 'grid' : 'none';
+    $('#cg-frames').style.display = mode === 'custom' ? '' : 'none';
+    renderFrameProps();
+    // Seed custom mode with 3 default frames if empty
+    if(mode === 'custom' && frames.length === 0){
+      addFrame('circle',  { x: 60,  y: 60,  w: 180, h: 180 });
+      addFrame('rounded', { x: 280, y: 100, w: 250, h: 180 });
+      addFrame('hexagon', { x: 180, y: 320, w: 220, h: 220 });
+    }
+  });
+});
+
+// ----- CANVAS CONTROLS -----
+$('#cg-gap').addEventListener('input', e => {
+  collageGrid.style.setProperty('--gap', e.target.value + 'px');
+  collageGrid.style.padding = e.target.value + 'px';
+  collageGrid.style.gap = e.target.value + 'px';
+});
+$('#cg-radius').addEventListener('input', e => {
+  collageGrid.querySelectorAll('div').forEach(d => d.style.borderRadius = e.target.value + 'px');
+});
+$('#cg-bg').addEventListener('input', e => $('#cg-bg-layer').style.background = e.target.value);
+$('#cg-w').addEventListener('change', e => $('#cg-canvas').style.width = e.target.value + 'px');
+$('#cg-h').addEventListener('change', e => $('#cg-canvas').style.height = e.target.value + 'px');
+
+// ----- FRAME TOOLBAR -----
+$('#frame-bring-front').addEventListener('click', () => {
+  if(!selectedFrame) return;
+  frames = frames.filter(f => f !== selectedFrame).concat(selectedFrame);
+  renderFrames();
+});
+$('#frame-send-back').addEventListener('click', () => {
+  if(!selectedFrame) return;
+  frames = [selectedFrame].concat(frames.filter(f => f !== selectedFrame));
+  renderFrames();
+});
+$('#frame-duplicate').addEventListener('click', () => {
+  if(!selectedFrame) return;
+  addFrame(selectedFrame.shape, {
+    x: selectedFrame.x + 30,
+    y: selectedFrame.y + 30,
+    w: selectedFrame.w,
+    h: selectedFrame.h,
+    rot: selectedFrame.rot,
+    color: selectedFrame.color,
+    image: selectedFrame.image,
+    borderColor: selectedFrame.borderColor,
+    borderWidth: selectedFrame.borderWidth
+  });
+});
+$('#frame-rotate90').addEventListener('click', () => {
+  if(!selectedFrame) return;
+  selectedFrame.rot = (selectedFrame.rot + 90) % 360;
+  renderFrames();
+  renderFrameProps();
+});
+
+// ----- DESELECT ON CANVAS CLICK -----
+$('#cg-canvas').addEventListener('mousedown', e => {
+  if(e.target.id === 'cg-canvas' || e.target.id === 'cg-bg-layer' || e.target.id === 'cg-frames'){
+    selectedFrame = null;
+    renderFrames();
+    renderFrameProps();
+  }
+});
+
+// ----- KEYBOARD -----
+window.addEventListener('keydown', e => {
+  if(['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  if(mode !== 'custom' || !selectedFrame) return;
+  if(e.key === 'Delete'){ deleteFrame(selectedFrame); e.preventDefault(); }
+  if(e.key === 'd' && (e.ctrlKey || e.metaKey)){ $('#frame-duplicate').click(); e.preventDefault(); }
+  const nudge = e.shiftKey ? 10 : 1;
+  if(e.key === 'ArrowLeft'){ selectedFrame.x -= nudge; renderFrames(); e.preventDefault(); }
+  if(e.key === 'ArrowRight'){ selectedFrame.x += nudge; renderFrames(); e.preventDefault(); }
+  if(e.key === 'ArrowUp'){ selectedFrame.y -= nudge; renderFrames(); e.preventDefault(); }
+  if(e.key === 'ArrowDown'){ selectedFrame.y += nudge; renderFrames(); e.preventDefault(); }
+});
+
+// ----- CLEAR / DOWNLOAD -----
+$('#cg-clear').addEventListener('click', () => {
+  if(!confirm('Clear the entire collage?')) return;
+  frames = [];
+  selectedFrame = null;
+  buildGridLayout(layouts[0]);
+  renderFrames();
+  renderFrameProps();
+});
+
+$('#cg-download').addEventListener('click', () => {
+  const canvas = $('#cg-canvas');
+  const rect = canvas.getBoundingClientRect();
+  const w = parseInt($('#cg-w').value);
+  const h = parseInt($('#cg-h').value);
+  // Hide selection chrome before snapshotting
+  document.querySelectorAll('.frame').forEach(el => el.classList.add('exporting'));
+  document.querySelectorAll('.frame-handle, .frame-rot, .frame-del').forEach(el => el.style.display = 'none');
+  // Use foreignObject to render the HTML
+  const xml = new XMLSerializer().serializeToString(canvas);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}">
+    <foreignObject width="100%" height="100%">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;background:${$('#cg-bg').value}">${xml.replace(/^<div[^>]*>/,'').replace(/<\/div>$/,'')}</div>
+    </foreignObject>
+  </svg>`;
+  // Restore handles
+  document.querySelectorAll('.frame-handle, .frame-rot, .frame-del').forEach(el => el.style.display = '');
+  document.querySelectorAll('.frame').forEach(el => el.classList.remove('exporting'));
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = $('#cg-bg').value;
+    ctx.fillRect(0,0,w,h);
+    ctx.drawImage(img, 0, 0, w, h);
+    c.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'collage.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
+    }, 'image/png');
+  };
+  img.onerror = () => alert('Export failed. Tip: photos must be loaded before exporting.');
+  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+});
+
+// ----- INIT -----
+renderLayouts();
+renderShapeTiles();
+buildGridLayout(layouts[0]);
+renderFrameProps();
+
+// ----- AUTOSAVE / RESTORE -----
+if(window.Brody && window.Brody.autosave){
+  Brody.autosave({
+    editor: 'collage',
+    getState: () => ({
+      mode,
+      frames,
+      nextId,
+      canvasW: parseInt($('#cg-w').value),
+      canvasH: parseInt($('#cg-h').value),
+      bg: $('#cg-bg').value,
+      gap: $('#cg-gap').value,
+      radius: $('#cg-radius').value
+    }),
+    onRestore: (saved) => {
+      if(!saved || !saved.state) return;
+      const s = saved.state;
+      if(s.canvasW){ $('#cg-w').value = s.canvasW; $('#cg-canvas').style.width = s.canvasW + 'px'; }
+      if(s.canvasH){ $('#cg-h').value = s.canvasH; $('#cg-canvas').style.height = s.canvasH + 'px'; }
+      if(s.bg){ $('#cg-bg').value = s.bg; $('#cg-bg-layer').style.background = s.bg; }
+      if(s.gap){ $('#cg-gap').value = s.gap; }
+      if(s.radius){ $('#cg-radius').value = s.radius; }
+      if(s.mode === 'custom'){
+        // Click the custom mode button to set everything up
+        document.querySelector('.mode-switch button[data-mode="custom"]')?.click();
+      }
+      if(Array.isArray(s.frames)){
+        frames = s.frames;
+        nextId = s.nextId || 1;
+        renderFrames();
+        renderFrameProps();
+      }
+      if(saved.title){ const t = document.querySelector('.doc-title'); if(t) t.value = saved.title; }
+    },
+    getTitle: () => document.querySelector('.doc-title')?.value || 'My collage'
+  });
+}
+})();
+</script>
+</body>
+</html>

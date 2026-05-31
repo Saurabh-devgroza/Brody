@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Brody Editor</title>
+<link rel="stylesheet" href="styles/editor.css">
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html">
+    <span class="logo-mark">B</span>
+    <span>Brody</span>
+  </a>
+  <input class="doc-title" id="doc-title" value="Untitled design" />
+  <div class="spacer"></div>
+  <div class="top-actions">
+    <button class="top-btn" id="btn-undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+    <button class="top-btn" id="btn-redo" title="Redo (Ctrl+Y)">↷ Redo</button>
+    <button class="top-btn" id="btn-layers" title="Layers">≡ Layers</button>
+    <button class="top-btn" id="btn-resize">⤡ Magic Resize</button>
+    <button class="top-btn" id="btn-share">↗ Share</button>
+    <button class="top-btn primary" id="btn-download">⬇ Download</button>
+  </div>
+</div>
+
+<div class="editor-shell">
+
+  <!-- left icon sidebar -->
+  <aside class="sidebar">
+    <button class="side-btn active" data-tab="templates"><span class="ic">📋</span>Templates</button>
+    <button class="side-btn" data-tab="elements"><span class="ic">◐</span>Elements</button>
+    <button class="side-btn" data-tab="text"><span class="ic">T</span>Text</button>
+    <button class="side-btn" data-tab="uploads"><span class="ic">⬆</span>Uploads</button>
+    <button class="side-btn" data-tab="photos"><span class="ic">🖼</span>Photos</button>
+    <button class="side-btn" data-tab="brand"><span class="ic">★</span>Brand Kit</button>
+    <button class="side-btn" data-tab="ai"><span class="ic">✨</span>Magic AI</button>
+    <button class="side-btn" data-tab="background"><span class="ic">▦</span>BG</button>
+  </aside>
+
+  <!-- left content panel -->
+  <section class="left-panel">
+
+    <!-- Templates -->
+    <div class="panel-pane" data-pane="templates">
+      <div class="panel-header"><h3>Templates</h3></div>
+      <div class="search-box"><input placeholder="Search templates..." id="tpl-search" /></div>
+      <div class="tab-row">
+        <span class="tab-pill active">All</span>
+        <span class="tab-pill">Trending</span>
+        <span class="tab-pill">Modern</span>
+        <span class="tab-pill">Minimal</span>
+      </div>
+      <div class="panel-body">
+        <div class="templates-grid" id="templates-grid"></div>
+      </div>
+    </div>
+
+    <!-- Elements -->
+    <div class="panel-pane" data-pane="elements" style="display:none">
+      <div class="panel-header"><h3>Elements</h3></div>
+      <div class="tab-row">
+        <span class="tab-pill active" data-cat="shapes">Shapes</span>
+        <span class="tab-pill" data-cat="lines">Lines</span>
+        <span class="tab-pill" data-cat="icons">Icons</span>
+        <span class="tab-pill" data-cat="stickers">Stickers</span>
+        <span class="tab-pill" data-cat="frames">Frames</span>
+      </div>
+      <div class="panel-body">
+        <div class="elements-grid" id="elements-grid"></div>
+      </div>
+    </div>
+
+    <!-- Text -->
+    <div class="panel-pane" data-pane="text" style="display:none">
+      <div class="panel-header"><h3>Text</h3></div>
+      <div class="panel-body">
+        <button class="top-btn primary" style="width:100%;margin-bottom:14px" id="btn-add-text">+ Add a text box</button>
+        <div class="text-styles">
+          <div class="text-style-btn" data-size="60" data-weight="800" data-font="Inter">
+            <div style="font-size:24px;font-weight:800">Add a heading</div>
+          </div>
+          <div class="text-style-btn" data-size="38" data-weight="700" data-font="Inter">
+            <div style="font-size:18px;font-weight:700">Add a subheading</div>
+          </div>
+          <div class="text-style-btn" data-size="22" data-weight="400" data-font="Inter">
+            <div style="font-size:14px">Add a little bit of body text</div>
+          </div>
+          <div class="text-style-btn" data-size="60" data-weight="800" data-font="Playfair Display" style="font-family:'Playfair Display',serif">
+            <div style="font-size:24px;font-style:italic">Elegant Title</div>
+          </div>
+          <div class="text-style-btn" data-size="48" data-weight="800" data-font="Impact">
+            <div style="font-size:22px;font-family:Impact;letter-spacing:1px">BOLD STATEMENT</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Uploads -->
+    <div class="panel-pane" data-pane="uploads" style="display:none">
+      <div class="panel-header"><h3>Uploads</h3></div>
+      <div class="panel-body">
+        <label class="upload-btn-pro" for="file-upload">
+          <span class="upload-ic">⬆</span>
+          <span class="upload-text">
+            <strong>Upload files</strong>
+            <span class="muted" style="font-size:11px">JPG · PNG · SVG · MP4</span>
+          </span>
+        </label>
+        <input type="file" id="file-upload" accept="image/*,video/*" style="display:none" multiple>
+        <div class="upload-hint">or drag &amp; drop into the canvas</div>
+        <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 10px">Your media</h4>
+        <div class="uploads-thumbs" id="uploads-grid">
+          <div class="upload-empty">No uploads yet</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Photos -->
+    <div class="panel-pane" data-pane="photos" style="display:none">
+      <div class="panel-header"><h3>Photos</h3></div>
+      <div class="search-box"><input id="photo-search" placeholder='Try "nature", "city", "food"...' /></div>
+      <div class="tab-row" id="photo-cats">
+        <span class="tab-pill active" data-cat="popular">Popular</span>
+        <span class="tab-pill" data-cat="nature">Nature</span>
+        <span class="tab-pill" data-cat="city">City</span>
+        <span class="tab-pill" data-cat="people">People</span>
+        <span class="tab-pill" data-cat="food">Food</span>
+        <span class="tab-pill" data-cat="tech">Tech</span>
+        <span class="tab-pill" data-cat="abstract">Abstract</span>
+        <span class="tab-pill" data-cat="travel">Travel</span>
+      </div>
+      <div class="panel-body">
+        <div class="photos-grid" id="photos-grid"></div>
+        <div id="photos-status" class="muted" style="text-align:center;padding:14px;font-size:12px;display:none">Loading…</div>
+      </div>
+    </div>
+
+    <!-- Brand Kit -->
+    <div class="panel-pane" data-pane="brand" style="display:none">
+      <div class="panel-header"><h3>Brand Kit</h3></div>
+      <div class="panel-body">
+        <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">BRAND COLORS</h4>
+        <div class="color-grid" id="brand-colors"></div>
+        <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">BRAND FONTS</h4>
+        <div class="flex-col">
+          <div class="text-style-btn" style="font-family:Inter">Inter — Headings</div>
+          <div class="text-style-btn" style="font-family:Georgia">Georgia — Body</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Magic AI -->
+    <div class="panel-pane" data-pane="ai" style="display:none">
+      <div class="panel-header"><h3>✨ Magic AI</h3></div>
+      <div class="panel-body">
+        <div class="flex-col">
+          <div class="text-style-btn" id="ai-image">🎨 Magic Image — Generate from prompt</div>
+          <div class="text-style-btn" id="ai-write">✏️ Magic Write — Generate text</div>
+          <div class="text-style-btn" id="ai-design">⚡ Magic Design — Auto-generate layouts</div>
+          <div class="text-style-btn" id="ai-bgremove">✂️ Magic Eraser — Remove background</div>
+          <div class="text-style-btn" id="ai-expand">⤢ Magic Expand — Outpaint image</div>
+        </div>
+        <textarea id="ai-prompt" placeholder="Describe what you want to create..." style="width:100%;margin-top:12px;background:#22223a;border:1px solid var(--line);border-radius:8px;padding:10px;min-height:80px;resize:vertical"></textarea>
+        <button class="top-btn primary" style="width:100%;margin-top:10px" id="ai-generate">Generate ✨</button>
+      </div>
+    </div>
+
+    <!-- Background -->
+    <div class="panel-pane" data-pane="background" style="display:none">
+      <div class="panel-header"><h3>Background</h3></div>
+      <div class="panel-body">
+        <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">SOLID</h4>
+        <div class="color-grid" id="bg-colors"></div>
+        <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">GRADIENTS</h4>
+        <div class="elements-grid" id="bg-gradients"></div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- Floating layers popup -->
+  <div class="layers-popup" id="layers-popup">
+    <div class="layers-popup-header">
+      <h3>≡ Layers</h3>
+      <button id="layers-close" aria-label="Close">✕</button>
+    </div>
+    <div class="layers-popup-body" id="layers-list"></div>
+  </div>
+
+  <!-- canvas -->
+  <section class="canvas-area" id="canvas-area">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <svg class="canvas-svg" id="canvas-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="zoom-bar">
+      <button id="zoom-out">−</button>
+      <span class="zoom-display" id="zoom-display">100%</span>
+      <button id="zoom-in">+</button>
+      <button id="zoom-fit" title="Fit to screen">⤢</button>
+    </div>
+  </section>
+
+  <!-- right properties panel -->
+  <aside class="right-panel" id="right-panel">
+    <div id="default-props">
+      <div class="prop-group">
+        <h4>Canvas</h4>
+        <div class="prop-row"><label>Width</label><input type="number" id="canvas-w" value="800"/></div>
+        <div class="prop-row"><label>Height</label><input type="number" id="canvas-h" value="800"/></div>
+        <div class="prop-row"><label>Background</label><input type="color" id="canvas-bg" value="#ffffff"/></div>
+      </div>
+      <div class="prop-group">
+        <h4>Document info</h4>
+        <div class="prop-row"><label>Type</label><span id="doc-type">Custom</span></div>
+        <div class="prop-row"><label>Pages</label><span id="doc-pages">1</span></div>
+      </div>
+      <div class="prop-group">
+        <h4>Shortcuts</h4>
+        <div class="muted">Move <span class="kbd">↑↓←→</span></div>
+        <div class="muted">Delete <span class="kbd">Del</span></div>
+        <div class="muted">Duplicate <span class="kbd">Ctrl+D</span></div>
+        <div class="muted">Undo <span class="kbd">Ctrl+Z</span></div>
+      </div>
+    </div>
+    <div id="object-props" style="display:none"></div>
+  </aside>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script src="scripts/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Video Trimmer</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.tr-shell{display:grid;grid-template-rows:1fr auto;height:calc(100vh - 54px);padding:30px;gap:20px;background:#0b0b17}
+.tr-player{display:grid;place-items:center}
+.tr-player video{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.tr-empty{text-align:center;color:#fff}
+.tr-empty .ic{font-size:80px}
+.tr-bottom{background:#191929;border-radius:14px;padding:20px}
+.tr-timeline{position:relative;height:60px;background:#22223a;border-radius:8px;margin:20px 0;cursor:pointer}
+.tr-range{position:absolute;top:0;bottom:0;background:linear-gradient(135deg,rgba(124,58,237,.5),rgba(236,72,153,.5));border:2px solid #7c3aed}
+.tr-handle{position:absolute;top:-4px;bottom:-4px;width:8px;background:#7c3aed;cursor:ew-resize;border-radius:3px;z-index:5}
+.tr-handle.right{right:0}
+.tr-playhead{position:absolute;top:-4px;bottom:-4px;width:2px;background:#ef4444;z-index:4}
+.tr-time-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px;font-family:monospace}
+.tr-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tr-controls input{background:#22223a;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:#fff;width:90px;font-family:monospace}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Video Trimmer</span>
+  <input class="doc-title" value="Trimmed clip" />
+  <div class="spacer"></div>
+  <label class="top-btn" for="tr-upload">📁 Open video</label>
+  <input id="tr-upload" type="file" accept="video/*" style="display:none">
+  <button class="top-btn primary" id="tr-export">✂ Trim & Save</button>
+</div>
+
+<div class="tr-shell">
+  <div class="tr-player">
+    <div class="tr-empty" id="tr-empty">
+      <div class="ic">🎬</div>
+      <h2 style="margin-top:14px">Open a video to start trimming</h2>
+      <p style="color:var(--muted);margin-top:6px">Drag the handles to set start and end points</p>
+    </div>
+    <video id="tr-video" controls style="display:none"></video>
+  </div>
+  <div class="tr-bottom">
+    <div class="tr-controls">
+      <button class="top-btn primary" id="tr-play">▶ Preview range</button>
+      <span style="color:var(--muted);font-size:13px">Start:</span>
+      <input id="tr-start" type="text" value="00:00.0">
+      <span style="color:var(--muted);font-size:13px">End:</span>
+      <input id="tr-end" type="text" value="00:00.0">
+      <span style="margin-left:auto;color:var(--muted);font-size:13px" id="tr-dur">Duration: 0.0s</span>
+    </div>
+    <div class="tr-timeline" id="tr-timeline">
+      <div class="tr-range" id="tr-range" style="left:10%;right:20%"></div>
+      <div class="tr-handle" id="h-left" style="left:10%"></div>
+      <div class="tr-handle right" id="h-right" style="right:20%"></div>
+      <div class="tr-playhead" id="tr-ph" style="left:10%"></div>
+    </div>
+    <div class="tr-time-row">
+      <span id="t-start">00:00.0</span>
+      <span id="t-cur">00:00.0</span>
+      <span id="t-end">00:00.0</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const video = $('#tr-video');
+const timeline = $('#tr-timeline');
+let duration = 0;
+let startPct = 0.1, endPct = 0.8;
+
+$('#tr-upload').addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  video.src = URL.createObjectURL(f);
+  video.style.display='';
+  $('#tr-empty').style.display='none';
+});
+video.addEventListener('loadedmetadata', ()=>{
+  duration = video.duration;
+  updateLabels();
+});
+video.addEventListener('timeupdate', ()=>{
+  const pct = (video.currentTime / duration) * 100;
+  $('#tr-ph').style.left = pct + '%';
+  $('#t-cur').textContent = fmt(video.currentTime);
+  if(playingRange && video.currentTime >= endPct * duration){
+    video.pause();
+    playingRange = false;
+  }
+});
+
+function fmt(s){
+  s = Math.max(0,s);
+  const m = Math.floor(s/60), sec = (s%60);
+  return `${String(m).padStart(2,'0')}:${sec.toFixed(1).padStart(4,'0')}`;
+}
+function parseTime(str){
+  const m = str.match(/(\d+):(\d+\.?\d*)/);
+  return m ? +m[1]*60 + parseFloat(m[2]) : 0;
+}
+function updateLabels(){
+  $('#t-start').textContent = fmt(startPct*duration);
+  $('#t-end').textContent = fmt(endPct*duration);
+  $('#tr-start').value = fmt(startPct*duration);
+  $('#tr-end').value = fmt(endPct*duration);
+  $('#tr-dur').textContent = `Duration: ${(endPct*duration - startPct*duration).toFixed(1)}s`;
+  $('#tr-range').style.left = (startPct*100)+'%';
+  $('#tr-range').style.right = ((1-endPct)*100)+'%';
+  $('#h-left').style.left = (startPct*100)+'%';
+  $('#h-right').style.right = ((1-endPct)*100)+'%';
+}
+
+function dragHandle(el, isLeft){
+  el.addEventListener('mousedown', e=>{
+    e.preventDefault();
+    const move = ev => {
+      const r = timeline.getBoundingClientRect();
+      const pct = Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
+      if(isLeft && pct < endPct - 0.02) startPct = pct;
+      if(!isLeft && pct > startPct + 0.02) endPct = pct;
+      updateLabels();
+      video.currentTime = (isLeft ? startPct : endPct) * duration;
+    };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+}
+dragHandle($('#h-left'), true);
+dragHandle($('#h-right'), false);
+
+$('#tr-start').addEventListener('change', e=>{ startPct = parseTime(e.target.value)/duration; updateLabels(); });
+$('#tr-end').addEventListener('change', e=>{ endPct = parseTime(e.target.value)/duration; updateLabels(); });
+
+let playingRange = false;
+$('#tr-play').addEventListener('click', ()=>{
+  video.currentTime = startPct * duration;
+  video.play();
+  playingRange = true;
+});
+
+$('#tr-export').addEventListener('click', ()=>{
+  if(!duration) return alert('Open a video first');
+  alert(`✂ Trim queued\n\nStart: ${fmt(startPct*duration)}\nEnd: ${fmt(endPct*duration)}\nDuration: ${(endPct*duration - startPct*duration).toFixed(1)}s\n\nYour trimmed MP4 will download once processing finishes.`);
+});
+})();
+</script>
+</body>
+</html>

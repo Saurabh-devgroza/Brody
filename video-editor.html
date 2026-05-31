@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Video Editor</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.ve-shell{display:grid;grid-template-rows:1fr 240px;height:calc(100vh - 54px)}
+.ve-main{display:grid;grid-template-columns:280px 1fr 280px;overflow:hidden}
+.ve-side{background:#191929;padding:14px;overflow-y:auto;border-right:1px solid var(--line)}
+.ve-side.right{border-right:none;border-left:1px solid var(--line)}
+.ve-stage{background:#000;display:grid;place-items:center;position:relative;overflow:hidden;padding:30px}
+.ve-player{width:100%;max-width:920px;aspect-ratio:16/9;background:#000;border-radius:8px;position:relative;display:grid;place-items:center;color:#fff;overflow:hidden}
+.ve-player video{width:100%;height:100%;object-fit:contain;display:block}
+.ve-player .overlay-layer{position:absolute;inset:0;pointer-events:none}
+.ve-text-overlay{position:absolute;color:#fff;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.7);pointer-events:auto;cursor:move;padding:4px 10px;white-space:nowrap;user-select:none}
+.ve-text-overlay.selected{outline:2px dashed #facc15;outline-offset:2px}
+.ve-timeline{background:#11111d;border-top:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.timeline-track{display:flex;align-items:center;gap:8px;height:50px}
+.track-label{width:80px;font-size:12px;color:var(--muted);font-weight:600}
+.track-strip{flex:1;height:46px;background:#22223a;border-radius:6px;position:relative;overflow:hidden;cursor:crosshair}
+.clip{position:absolute;top:3px;height:40px;border-radius:4px;display:flex;align-items:center;padding:0 10px;font-size:12px;color:#fff;font-weight:600;cursor:move;border:2px solid transparent;overflow:hidden;white-space:nowrap}
+.clip:hover{border-color:#fff}
+.clip.video{background:linear-gradient(135deg,#7c3aed,#3b82f6)}
+.clip.audio{background:linear-gradient(135deg,#10b981,#06b6d4)}
+.clip.text{background:linear-gradient(135deg,#facc15,#f97316);color:#1a1a2e}
+.clip .trim-h{position:absolute;top:0;bottom:0;width:6px;background:rgba(255,255,255,.4);cursor:ew-resize}
+.clip .trim-h.left{left:0}
+.clip .trim-h.right{right:0}
+.playhead{position:absolute;top:-4px;bottom:-4px;width:2px;background:#ef4444;z-index:5;pointer-events:none}
+.ve-controls{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(17,17,29,.92);padding:8px;border-radius:10px;display:flex;gap:6px;align-items:center;z-index:10}
+.ve-controls button{padding:8px 12px;color:#fff;border-radius:6px;background:transparent;border:none;font-size:14px;cursor:pointer}
+.ve-controls button:hover{background:#22223a}
+.ve-controls .ply{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.transition-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tr-tile{aspect-ratio:1;background:#22223a;border-radius:6px;display:grid;place-items:center;font-size:11px;cursor:pointer;border:1px solid transparent;padding:4px;text-align:center;color:#fff;font-weight:600;transition:transform .12s}
+.tr-tile:hover{border-color:var(--brand);background:#2c2c46;transform:scale(1.05)}
+.tr-tile.active{border-color:var(--brand);background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(236,72,153,.3))}
+.btn-block{width:100%;padding:10px 12px;background:#22223a;color:#fff;border-radius:8px;border:none;font-weight:600;font-size:13px;cursor:pointer;margin-bottom:6px;text-align:left;display:flex;align-items:center;gap:8px}
+.btn-block:hover{background:#2c2c46}
+.btn-block.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.btn-block.danger{color:#f87171}
+.captions-list{margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto}
+.cap-row{display:flex;gap:6px;align-items:center;background:#22223a;padding:6px 8px;border-radius:6px;font-size:12px}
+.cap-row input{flex:1;background:transparent;border:none;color:#fff;font:inherit;outline:none}
+.cap-row .t{color:var(--muted);font-family:monospace;font-size:11px;flex-shrink:0}
+.cap-row .x{color:#ef4444;cursor:pointer;font-size:13px}
+.prop-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.prop-row label{font-size:12px;color:var(--muted);min-width:60px}
+.prop-row select, .prop-row input[type=range]{flex:1;background:#22223a;border:1px solid var(--line);border-radius:6px;padding:5px;color:#fff}
+.prop-row input[type=color]{width:38px;height:32px;border:1px solid var(--line);background:#22223a;border-radius:6px}
+.empty-stage{color:#cbd5e1;text-align:center}
+.empty-stage .ic{font-size:64px;margin-bottom:10px}
+.recording-indicator{position:absolute;top:14px;right:14px;background:rgba(239,68,68,0.9);color:#fff;padding:6px 14px;border-radius:30px;font-size:12px;font-weight:700;display:none;align-items:center;gap:8px;z-index:20}
+.recording-indicator.show{display:flex}
+.recording-indicator .dot{width:10px;height:10px;background:#fff;border-radius:50%;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:0.3}}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)" id="ve-mode">Video Editor</span>
+  <input class="doc-title" id="doc-title" value="My video" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="ve-undo">↶ Undo</button>
+  <button class="top-btn primary" id="ve-export">⬇ Export</button>
+</div>
+
+<div class="ve-shell">
+  <div class="ve-main">
+    <aside class="ve-side">
+      <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Media</h4>
+      <label class="btn-block primary" style="padding:14px;text-align:center;justify-content:center" for="ve-upload">📁 Upload video</label>
+      <input id="ve-upload" type="file" accept="video/*" style="display:none">
+      <button class="btn-block" id="ve-sample">🎬 Try a sample</button>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px;text-transform:uppercase;letter-spacing:.5px">Add to timeline</h4>
+      <button class="btn-block" id="ve-add-text">T Add text overlay</button>
+      <button class="btn-block" id="ve-add-music">🎵 Add background music</button>
+      <input id="ve-music-upload" type="file" accept="audio/*" style="display:none">
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px;text-transform:uppercase;letter-spacing:.5px">Transitions</h4>
+      <div class="transition-row" id="transition-grid">
+        <div class="tr-tile" data-trans="none">None</div>
+        <div class="tr-tile" data-trans="fade">Fade</div>
+        <div class="tr-tile" data-trans="slide">Slide</div>
+        <div class="tr-tile" data-trans="wipe">Wipe</div>
+        <div class="tr-tile" data-trans="zoom">Zoom</div>
+        <div class="tr-tile" data-trans="blur">Blur</div>
+      </div>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px;text-transform:uppercase;letter-spacing:.5px">Captions</h4>
+      <button class="btn-block" id="ve-add-caption">+ Add caption at playhead</button>
+      <button class="btn-block" id="ve-auto-captions">🎙 Auto-generate</button>
+      <div class="captions-list" id="captions-list"></div>
+    </aside>
+
+    <section class="ve-stage">
+      <div class="ve-player" id="ve-player">
+        <div class="empty-stage" id="ve-empty">
+          <div class="ic">🎬</div>
+          <h2 style="margin-bottom:6px">Upload a video to start</h2>
+          <p style="color:var(--muted)">Drag &amp; drop works too</p>
+        </div>
+        <video id="ve-video" style="display:none" playsinline></video>
+        <div class="overlay-layer" id="overlay-layer"></div>
+        <div class="recording-indicator" id="rec-ind"><span class="dot"></span> RECORDING</div>
+      </div>
+      <div class="ve-controls">
+        <button id="ve-back-frame" title="Back 1 frame">⏮</button>
+        <button id="ve-play" class="ply" title="Play / pause">▶</button>
+        <button id="ve-fwd-frame" title="Forward 1 frame">⏭</button>
+        <button id="ve-mute" title="Mute">🔊</button>
+        <span style="color:var(--muted);margin:0 10px;font-size:12px;font-family:monospace" id="ve-time">00:00 / 00:00</span>
+        <button id="ve-fullscreen" title="Fullscreen">⛶</button>
+      </div>
+    </section>
+
+    <aside class="ve-side right">
+      <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Playback</h4>
+      <div class="prop-row"><label>Speed</label>
+        <select id="ve-speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <div class="prop-row"><label>Volume</label><input type="range" min="0" max="1" step="0.05" value="1" id="ve-vol"></div>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px;text-transform:uppercase;letter-spacing:.5px">Filter</h4>
+      <div class="prop-row"><label>Preset</label>
+        <select id="ve-filter">
+          <option value="">None</option>
+          <option value="grayscale(1)">Mono</option>
+          <option value="sepia(0.7)">Sepia</option>
+          <option value="brightness(1.15) contrast(1.2) saturate(1.4)">Vivid</option>
+          <option value="contrast(0.9) saturate(0.7) brightness(1.1) sepia(0.2)">Fade</option>
+          <option value="contrast(1.3) saturate(0.8) brightness(0.95)">Drama</option>
+          <option value="hue-rotate(180deg)">Cyber</option>
+          <option value="blur(2px)">Blur</option>
+          <option value="contrast(1.5) saturate(0) brightness(0.9)">Noir</option>
+        </select>
+      </div>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px;text-transform:uppercase;letter-spacing:.5px">Trim</h4>
+      <button class="btn-block" id="ve-set-in">⤓ Set start at playhead</button>
+      <button class="btn-block" id="ve-set-out">⤒ Set end at playhead</button>
+      <button class="btn-block" id="ve-trim-reset">⟲ Reset trim</button>
+      <p class="muted" style="font-size:11px;margin-top:8px" id="ve-trim-display">No trim set</p>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px;text-transform:uppercase;letter-spacing:.5px">Selected text</h4>
+      <div id="text-props" class="muted" style="font-size:12px">Click a text overlay to edit it.</div>
+    </aside>
+  </div>
+
+  <div class="ve-timeline">
+    <div class="timeline-track">
+      <div class="track-label">📺 Video</div>
+      <div class="track-strip" id="track-video">
+        <div class="playhead" id="ph-video" style="left:0"></div>
+      </div>
+    </div>
+    <div class="timeline-track">
+      <div class="track-label">🎵 Audio</div>
+      <div class="track-strip" id="track-audio"></div>
+    </div>
+    <div class="timeline-track">
+      <div class="track-label">T Text</div>
+      <div class="track-strip" id="track-text"></div>
+    </div>
+  </div>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script src="scripts/video-editor.js"></script>
+</body>
+</html>

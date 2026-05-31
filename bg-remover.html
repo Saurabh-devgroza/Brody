@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Background Remover</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.bg-shell{display:grid;grid-template-columns:1fr 320px;height:calc(100vh - 54px)}
+.bg-stage{background:repeating-conic-gradient(#1a1a2e 0% 25%, #22223a 0% 50%) 50%/30px 30px;display:grid;place-items:center;padding:20px;position:relative;overflow:auto}
+.bg-stage canvas{max-width:100%;max-height:90%;box-shadow:0 20px 60px rgba(0,0,0,.5);background:transparent}
+.bg-tools{background:#191929;padding:20px;overflow-y:auto;border-left:1px solid var(--line)}
+.upload-large{border:2px dashed var(--line);padding:60px 30px;text-align:center;border-radius:12px;cursor:pointer;color:var(--muted)}
+.upload-large:hover{border-color:var(--brand);color:#fff}
+.tolerance{margin-top:14px}
+.tolerance label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.empty-msg{text-align:center;color:#fff}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Background Remover</span>
+  <input class="doc-title" value="Cutout" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="bg-restore">⟲ Restore</button>
+  <button class="top-btn primary" id="bg-download">⬇ Download PNG</button>
+</div>
+
+<div class="bg-shell">
+  <section class="bg-stage" id="bg-stage">
+    <div class="empty-msg" id="bg-empty">
+      <div style="font-size:72px">✂️</div>
+      <h2 style="margin-top:14px">Drop an image</h2>
+      <p style="color:var(--muted);margin-top:6px">Or use Upload on the right</p>
+    </div>
+    <canvas id="bg-canvas" style="display:none"></canvas>
+  </section>
+  <aside class="bg-tools">
+    <label class="top-btn primary" style="width:100%;display:block;text-align:center;padding:14px" for="bg-upload">📁 Upload image</label>
+    <input id="bg-upload" type="file" accept="image/*" style="display:none">
+
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">REMOVAL MODE</h4>
+    <div class="flex-col">
+      <button class="top-btn" style="background:#22223a;padding:10px;text-align:left" data-mode="corner">🤖 Auto (edge-color)</button>
+      <button class="top-btn" style="background:#22223a;padding:10px;text-align:left" data-mode="white">⚪ Remove white</button>
+      <button class="top-btn" style="background:#22223a;padding:10px;text-align:left" data-mode="green">🟢 Green screen</button>
+      <button class="top-btn" style="background:#22223a;padding:10px;text-align:left" data-mode="blue">🔵 Blue screen</button>
+      <button class="top-btn" style="background:#22223a;padding:10px;text-align:left" data-mode="click">🎯 Pick a color (click image)</button>
+    </div>
+
+    <div class="tolerance">
+      <label>Tolerance <span id="tol-val">40</span></label>
+      <input type="range" min="0" max="120" value="40" id="tolerance" style="width:100%">
+    </div>
+
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">EDGE REFINEMENT</h4>
+    <div class="tolerance">
+      <label>Feather <span id="feather-val">0px</span></label>
+      <input type="range" min="0" max="10" value="0" id="feather" style="width:100%">
+    </div>
+
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">BACKGROUND</h4>
+    <div class="color-grid" id="bg-colors"></div>
+  </aside>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const canvas = $('#bg-canvas'), ctx = canvas.getContext('2d');
+let originalImage = null, originalData = null;
+let mode = 'corner';
+
+$('#bg-upload').addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => loadImg(ev.target.result);
+  r.readAsDataURL(f);
+});
+function loadImg(src){
+  const img = new Image();
+  img.onload = ()=>{
+    canvas.width = img.width; canvas.height = img.height;
+    ctx.drawImage(img,0,0);
+    originalImage = img;
+    originalData = ctx.getImageData(0,0,canvas.width,canvas.height);
+    canvas.style.display='';
+    $('#bg-empty').style.display='none';
+  };
+  img.src = src;
+}
+
+document.querySelectorAll('[data-mode]').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    mode = b.dataset.mode;
+    if(mode!=='click') runRemoval();
+    else alert('Click a pixel on the image to use that color as the background to remove.');
+  });
+});
+$('#tolerance').addEventListener('input', e=>{
+  $('#tol-val').textContent = e.target.value;
+  if(originalImage && mode!=='click') runRemoval();
+});
+$('#feather').addEventListener('input', e=>{
+  $('#feather-val').textContent = e.target.value+'px';
+});
+
+canvas.addEventListener('click', e=>{
+  if(mode!=='click' || !originalImage) return;
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX-r.left)*(canvas.width/r.width));
+  const y = Math.floor((e.clientY-r.top)*(canvas.height/r.height));
+  const i = (y*canvas.width+x)*4;
+  const p = originalData.data;
+  const target = [p[i],p[i+1],p[i+2]];
+  removeColor(target);
+});
+
+function runRemoval(){
+  if(!originalImage) return;
+  ctx.putImageData(originalData,0,0);
+  const tol = parseInt($('#tolerance').value);
+  let target;
+  if(mode==='corner'){ const p=originalData.data; target=[p[0],p[1],p[2]]; }
+  else if(mode==='white') target=[255,255,255];
+  else if(mode==='green') target=[0,255,0];
+  else if(mode==='blue') target=[0,0,255];
+  else return;
+  removeColor(target);
+}
+
+function removeColor(target){
+  const tol = parseInt($('#tolerance').value);
+  const feather = parseInt($('#feather').value);
+  ctx.putImageData(originalData,0,0);
+  const d = ctx.getImageData(0,0,canvas.width,canvas.height);
+  const p = d.data;
+  for(let i=0;i<p.length;i+=4){
+    const dr = p[i]-target[0], dg = p[i+1]-target[1], db = p[i+2]-target[2];
+    const dist = Math.sqrt(dr*dr+dg*dg+db*db);
+    if(dist < tol) p[i+3] = 0;
+    else if(feather && dist < tol + feather*10){
+      p[i+3] = Math.floor(((dist - tol) / (feather*10)) * 255);
+    }
+  }
+  ctx.putImageData(d,0,0);
+}
+
+$('#bg-restore').addEventListener('click', ()=>{
+  if(originalData){ ctx.putImageData(originalData,0,0); }
+});
+
+// Background colors (just changes stage backdrop)
+const colors = ['transparent','#ffffff','#1a1a2e','#7c3aed','#ec4899','#06b6d4','#facc15','#10b981','#fde68a','#fb7185'];
+const cg = $('#bg-colors');
+colors.forEach(c=>{
+  const s = document.createElement('div');
+  s.className='color-swatch';
+  s.style.background = c==='transparent' ? 'repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 50%/10px 10px' : c;
+  s.addEventListener('click', ()=>{
+    $('#bg-stage').style.background = c==='transparent' ? 'repeating-conic-gradient(#1a1a2e 0% 25%, #22223a 0% 50%) 50%/30px 30px' : c;
+  });
+  cg.appendChild(s);
+});
+
+$('#bg-download').addEventListener('click', ()=>{
+  if(!originalImage) return alert('Upload an image first');
+  canvas.toBlob(b=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'cutout.png'; a.click();
+  }, 'image/png');
+});
+
+// drag drop
+const stage = $('#bg-stage');
+['dragover','dragenter'].forEach(ev=>stage.addEventListener(ev, e=>{e.preventDefault();}));
+stage.addEventListener('drop', e=>{
+  e.preventDefault();
+  const f = e.dataTransfer.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ev => loadImg(ev.target.result); r.readAsDataURL(f);
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Brody — Design anything. Publish anywhere.</title>
+<link rel="stylesheet" href="styles/home.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="logo">
+      <span class="logo-mark">B</span>
+      <span class="logo-name">Brody</span>
+      <span class="badge-pro">PRO</span>
+    </a>
+    <nav class="primary-nav">
+      <div class="dropdown">
+        <button>Design spotlight ▾</button>
+        <div class="dd-panel">
+          <a href="editor.html?type=instagram">Instagram Post</a>
+          <a href="editor.html?type=poster">Poster</a>
+          <a href="editor.html?type=logo">Logo</a>
+          <a href="resume.html">Resume</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <button>Business ▾</button>
+        <div class="dd-panel">
+          <a href="editor.html?type=businesscard">Business Card</a>
+          <a href="editor.html?type=flyer">Flyer</a>
+          <a href="editor.html?type=brochure">Brochure</a>
+          <a href="editor.html?type=invoice">Invoice</a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <button>Education ▾</button>
+        <div class="dd-panel">
+          <a href="editor.html?type=worksheet">Worksheet</a>
+          <a href="editor.html?type=lesson">Lesson Plan</a>
+          <a href="whiteboard.html">Whiteboard</a>
+        </div>
+      </div>
+      <a href="#plans">Plans &amp; pricing</a>
+      <a href="#learn">Learn</a>
+    </nav>
+    <div class="topbar-actions">
+      <div class="spacer" style="display:none"></div>
+      <!-- auth.js will inject the user chip / sign-in button here -->
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <h1 class="hero-title">What will you design today?</h1>
+    <p class="hero-sub">Brody is your one-stop pro studio — design, edit, present, print, and publish. All premium tools unlocked.</p>
+
+    <div class="hero-search">
+      <span class="search-icon">🔍</span>
+      <input id="search-input" placeholder='Try "Instagram story", "logo", "resume"…' />
+      <button id="search-btn" class="btn-primary">Search</button>
+    </div>
+
+    <div class="quick-chips">
+      <button onclick="go('editor.html?type=instagram')">📷 Instagram Post</button>
+      <button onclick="go('editor.html?type=poster')">🪧 Poster</button>
+      <button onclick="go('presentation.html')">🖥️ Presentation</button>
+      <button onclick="go('editor.html?type=logo')">🎯 Logo</button>
+      <button onclick="go('video-editor.html')">🎬 Video</button>
+      <button onclick="go('whiteboard.html')">🧩 Whiteboard</button>
+      <button onclick="go('photo-editor.html')">🖼️ Photo Editor</button>
+      <button onclick="go('pdf-editor.html')">📄 PDF Editor</button>
+    </div>
+  </div>
+  <div class="hero-bg" aria-hidden="true"></div>
+</section>
+
+<!-- Continue where you left off (autosaved) — only shown when there are recents -->
+<section class="section" id="recent" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+    <h2 class="section-title" style="margin:0">Continue where you left off</h2>
+    <button id="clear-recent-btn" style="background:transparent;border:1px solid var(--line);color:var(--muted);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px">Clear</button>
+  </div>
+  <div class="start-grid" id="recent-grid"></div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">Start a design</h2>
+  <div class="start-grid">
+    <a class="start-card" href="editor.html?type=blank">
+      <div class="start-thumb gradient-1">+</div>
+      <span>Blank canvas</span>
+    </a>
+    <a class="start-card" href="editor.html?type=instagram">
+      <div class="start-thumb gradient-2">IG</div>
+      <span>Instagram Post</span>
+    </a>
+    <a class="start-card" href="presentation.html">
+      <div class="start-thumb gradient-3">▶</div>
+      <span>Presentation</span>
+    </a>
+    <a class="start-card" href="editor.html?type=poster">
+      <div class="start-thumb gradient-4">🪧</div>
+      <span>Poster</span>
+    </a>
+    <a class="start-card" href="editor.html?type=logo">
+      <div class="start-thumb gradient-5">◎</div>
+      <span>Logo</span>
+    </a>
+    <a class="start-card" href="resume.html">
+      <div class="start-thumb gradient-6">CV</div>
+      <span>Resume</span>
+    </a>
+    <a class="start-card" href="whiteboard.html">
+      <div class="start-thumb gradient-7">▦</div>
+      <span>Whiteboard</span>
+    </a>
+    <a class="start-card" href="editor.html?type=flyer">
+      <div class="start-thumb gradient-8">F</div>
+      <span>Flyer</span>
+    </a>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">Digital design</h2>
+  <div class="tool-grid">
+    <a class="tool-card" href="sheets.html">
+      <div class="tool-icon">📊</div>
+      <h3>Sheets</h3>
+      <p>Smart spreadsheets with formulas, charts, and live data.</p>
+    </a>
+    <a class="tool-card" href="docs.html">
+      <div class="tool-icon">📝</div>
+      <h3>Docs</h3>
+      <p>Beautiful documents with AI-assisted writing.</p>
+    </a>
+    <a class="tool-card" href="whiteboard.html">
+      <div class="tool-icon">🧩</div>
+      <h3>Whiteboards</h3>
+      <p>Infinite canvas for brainstorming and diagrams.</p>
+    </a>
+    <a class="tool-card" href="presentation.html">
+      <div class="tool-icon">🖥️</div>
+      <h3>Presentations</h3>
+      <p>Slide decks with transitions and presenter mode.</p>
+    </a>
+    <a class="tool-card" href="editor.html?type=instagram">
+      <div class="tool-icon">📱</div>
+      <h3>Social</h3>
+      <p>Posts, stories, reels for every platform.</p>
+    </a>
+    <a class="tool-card" href="photo-editor.html">
+      <div class="tool-icon">🖼️</div>
+      <h3>Photo Editor</h3>
+      <p>Pro-grade adjustments, filters, and AI tools.</p>
+    </a>
+    <a class="tool-card" href="video-editor.html">
+      <div class="tool-icon">🎬</div>
+      <h3>Videos</h3>
+      <p>Trim, splice, caption, and export beautiful video.</p>
+    </a>
+    <a class="tool-card" href="editor.html?type=poster">
+      <div class="tool-icon">🖨️</div>
+      <h3>Print</h3>
+      <p>Posters, cards, mugs — print-ready exports.</p>
+    </a>
+    <a class="tool-card" href="website.html">
+      <div class="tool-icon">🌐</div>
+      <h3>Websites</h3>
+      <p>One-page sites that publish in seconds.</p>
+    </a>
+    <a class="tool-card" href="pdf-editor.html">
+      <div class="tool-icon">📄</div>
+      <h3>PDF Editor</h3>
+      <p>Edit, merge, split, sign, and annotate PDFs.</p>
+    </a>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <h2 class="section-title">Print design</h2>
+  <div class="tool-grid">
+    <a class="tool-card" href="editor.html?type=businesscard"><div class="tool-icon">💳</div><h3>Business Cards</h3><p>Premium templates, two-sided exports.</p></a>
+    <a class="tool-card" href="editor.html?type=invitation"><div class="tool-icon">💌</div><h3>Invitations</h3><p>Weddings, parties, baby showers.</p></a>
+    <a class="tool-card" href="editor.html?type=flyer"><div class="tool-icon">📃</div><h3>Flyers</h3><p>Marketing flyers that convert.</p></a>
+    <a class="tool-card" href="editor.html?type=brochure"><div class="tool-icon">📑</div><h3>Brochures</h3><p>Tri-fold and bi-fold layouts.</p></a>
+    <a class="tool-card" href="editor.html?type=tshirt"><div class="tool-icon">👕</div><h3>T-shirts</h3><p>Print-on-demand mockups.</p></a>
+    <a class="tool-card" href="editor.html?type=mug"><div class="tool-icon">☕</div><h3>Mugs</h3><p>Wrap-ready mug designs.</p></a>
+    <a class="tool-card" href="editor.html?type=sticker"><div class="tool-icon">🌟</div><h3>Stickers</h3><p>Die-cut and kiss-cut ready.</p></a>
+    <a class="tool-card" href="editor.html?type=hoodie"><div class="tool-icon">🧥</div><h3>Hoodies</h3><p>Front & back placements.</p></a>
+    <a class="tool-card" href="editor.html?type=label"><div class="tool-icon">🏷️</div><h3>Labels</h3><p>Product, bottle, and address labels.</p></a>
+    <a class="tool-card" href="editor.html?type=poster"><div class="tool-icon">🪧</div><h3>Posters</h3><p>A4, A3, A2 print-ready.</p></a>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">Images & photos</h2>
+  <div class="tool-grid">
+    <a class="tool-card" href="photo-editor.html"><div class="tool-icon">🎨</div><h3>Photo editor</h3><p>Crop, filter, retouch, adjust.</p></a>
+    <a class="tool-card" href="bg-remover.html"><div class="tool-icon">✂️</div><h3>Background remover</h3><p>One-click transparent PNGs.</p></a>
+    <a class="tool-card" href="collage.html"><div class="tool-icon">🖼️</div><h3>Photo Collages</h3><p>Smart grid layouts.</p></a>
+    <a class="tool-card" href="mockup.html"><div class="tool-icon">🖥️</div><h3>Mockups</h3><p>Device, apparel, frame mockups.</p></a>
+    <a class="tool-card" href="enhancer.html"><div class="tool-icon">✨</div><h3>Image enhancer</h3><p>Upscale and sharpen instantly.</p></a>
+    <a class="tool-card" href="editor.html?type=logo"><div class="tool-icon">◎</div><h3>Logos</h3><p>Vector-ready brand marks.</p></a>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <h2 class="section-title">Videos & audio</h2>
+  <div class="tool-grid">
+    <a class="tool-card" href="video-editor.html"><div class="tool-icon">🎬</div><h3>Video editor</h3><p>Multitrack timeline, transitions, captions.</p></a>
+    <a class="tool-card" href="video-editor.html?mode=youtube"><div class="tool-icon">📺</div><h3>YouTube video editor</h3><p>16:9 templates and chapter markers.</p></a>
+    <a class="tool-card" href="video-trimmer.html"><div class="tool-icon">✂️</div><h3>Video trimmer</h3><p>Precise frame-accurate cuts.</p></a>
+    <a class="tool-card" href="video-convert.html"><div class="tool-icon">🔁</div><h3>Convert videos to MP4</h3><p>Format conversion in your browser.</p></a>
+    <a class="tool-card" href="tts.html"><div class="tool-icon">🎙️</div><h3>Text to speech</h3><p>Studio-quality voiceovers.</p></a>
+  </div>
+</section>
+
+<section class="section pro-section" id="plans">
+  <div class="pro-card">
+    <div class="pro-left">
+      <span class="pro-pill">★ Brody Pro — all unlocked</span>
+      <h2>Every premium feature. No paywalls.</h2>
+      <ul class="pro-list">
+        <li>✓ Unlimited Magic AI (Image, Text, Background)</li>
+        <li>✓ 600,000+ premium templates</li>
+        <li>✓ 100M+ stock photos, videos, audio</li>
+        <li>✓ Brand Kit, Magic Resize, Schedule Posts</li>
+        <li>✓ 1TB cloud storage</li>
+        <li>✓ Print-ready CMYK + bleed</li>
+      </ul>
+      <button class="btn-primary big" onclick="go('editor.html?type=blank')">Start designing — free</button>
+    </div>
+    <div class="pro-right">
+      <div class="pro-mock">
+        <div class="pm-row"><span></span><span></span><span></span></div>
+        <div class="pm-canvas">
+          <div class="pm-text">Hello, world ✨</div>
+          <div class="pm-shape"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-col">
+      <h4>Company</h4>
+      <a href="#">About</a><a href="#">Newsroom</a><a href="#">Careers</a>
+    </div>
+    <div class="footer-col">
+      <h4>Communities</h4>
+      <a href="#">Creators</a><a href="#">Educators</a><a href="#">Developers</a>
+    </div>
+    <div class="footer-col">
+      <h4>Tools</h4>
+      <a href="photo-editor.html">Photo</a><a href="video-editor.html">Video</a><a href="pdf-editor.html">PDF</a>
+    </div>
+    <div class="footer-col">
+      <h4>Support</h4>
+      <a href="#">Help center</a><a href="#">Contact</a><a href="#">Status</a>
+    </div>
+  </div>
+  <div class="footer-base">
+    <div style="margin-bottom:8px">
+      <span style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:linear-gradient(135deg,rgba(124,58,237,.18),rgba(236,72,153,.18));border:1px solid rgba(255,255,255,.12);border-radius:30px;font-size:13px;font-weight:600;color:#fff">
+        <span style="background:linear-gradient(135deg,#7c3aed,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800">Brody</span>
+        <span style="opacity:.6">·</span>
+        <span style="color:rgba(255,255,255,.8)">a</span>
+        <span style="font-weight:800;background:linear-gradient(135deg,#facc15,#fb923c);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.3px">RowSanter</span>
+        <span style="color:rgba(255,255,255,.8)">product</span>
+      </span>
+    </div>
+    <div>© <span id="copy-year"></span> Brody · A demonstration design suite.</div>
+    <script>document.getElementById('copy-year').textContent = new Date().getFullYear();</script>
+  </div>
+</footer>
+
+<script src="scripts/auth.js"></script>
+<script>
+function go(url){ window.location.href = url; }
+
+// ----- Continue where you left off -----
+function renderRecent(){
+  const recent = (window.Brody?.storage?.getRecent && Brody.storage.getRecent()) || [];
+  const section = document.getElementById('recent');
+  const grid = document.getElementById('recent-grid');
+  if(!recent.length){ section.style.display = 'none'; return; }
+  section.style.display = '';
+  grid.innerHTML = '';
+  const editorIcon = {
+    editor:'✏️', 'photo-editor':'🎨', 'video-editor':'🎬', 'pdf-editor':'📄',
+    presentation:'🖥️', sheets:'📊', docs:'📝', website:'🌐', whiteboard:'🧩',
+    resume:'📋', collage:'🖼️', mockup:'📱', enhancer:'✨', 'bg-remover':'✂️',
+    tts:'🎙️', 'video-trimmer':'✂️', 'video-convert':'🔁'
+  };
+  const editorLink = {
+    editor:'editor.html', 'photo-editor':'photo-editor.html', 'video-editor':'video-editor.html',
+    'pdf-editor':'pdf-editor.html', presentation:'presentation.html', sheets:'sheets.html',
+    docs:'docs.html', website:'website.html', whiteboard:'whiteboard.html', resume:'resume.html',
+    collage:'collage.html', mockup:'mockup.html', enhancer:'enhancer.html', 'bg-remover':'bg-remover.html',
+    tts:'tts.html', 'video-trimmer':'video-trimmer.html', 'video-convert':'video-convert.html'
+  };
+  const editorName = {
+    editor:'Design', 'photo-editor':'Photo', 'video-editor':'Video', 'pdf-editor':'PDF',
+    presentation:'Presentation', sheets:'Spreadsheet', docs:'Document', website:'Website',
+    whiteboard:'Whiteboard', resume:'Resume', collage:'Collage', mockup:'Mockup'
+  };
+  recent.slice(0, 12).forEach((r, i) => {
+    const card = document.createElement('a');
+    card.className = 'start-card';
+    card.href = r.link || editorLink[r.editor] || 'editor.html';
+    const grad = `gradient-${(i % 8) + 1}`;
+    const icon = editorIcon[r.editor] || '📄';
+    const label = (r.title && r.title !== 'Untitled') ? r.title : (editorName[r.editor] || r.editor);
+    const time = relativeTime(r.updatedAt);
+    card.innerHTML = `
+      <div class="start-thumb ${grad}" style="position:relative;font-size:34px">${icon}
+        <span style="position:absolute;top:6px;left:8px;background:rgba(0,0,0,.5);color:#fff;padding:2px 8px;border-radius:10px;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase">${editorName[r.editor] || r.editor}</span>
+      </div>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%">${escapeHtml(label)}</span>
+      <span style="font-size:11px;color:var(--muted);font-weight:500;margin-top:-6px">${time}</span>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function relativeTime(ts){
+  if(!ts) return '';
+  const diff = Date.now() - ts;
+  const sec = Math.floor(diff/1000), min = Math.floor(sec/60), hr = Math.floor(min/60), day = Math.floor(hr/24);
+  if(sec < 60) return 'just now';
+  if(min < 60) return min + ' min ago';
+  if(hr < 24)  return hr + ' hr ago';
+  if(day < 7)  return day + ' day' + (day > 1 ? 's' : '') + ' ago';
+  return new Date(ts).toLocaleDateString();
+}
+function escapeHtml(s){ return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderRecent();
+  document.getElementById('clear-recent-btn')?.addEventListener('click', () => {
+    if(confirm('Clear your recent designs list? Your saved designs are kept — only the list is cleared.')){
+      Brody.storage.clearRecent();
+      renderRecent();
+    }
+  });
+  // Update hero greeting if logged in
+  const session = Brody.auth.getSession();
+  const heroTitle = document.querySelector('.hero-title');
+  if(session && session.name && heroTitle){
+    const firstName = session.name.split(' ')[0];
+    heroTitle.textContent = `Welcome back, ${firstName}.`;
+  }
+});
+
+document.getElementById('search-btn').addEventListener('click', () => {
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  if(!q) return;
+  const map = {
+    instagram:'editor.html?type=instagram', logo:'editor.html?type=logo',
+    poster:'editor.html?type=poster', resume:'resume.html',
+    flyer:'editor.html?type=flyer', card:'editor.html?type=businesscard',
+    photo:'photo-editor.html', video:'video-editor.html', pdf:'pdf-editor.html',
+    whiteboard:'whiteboard.html', presentation:'presentation.html',
+    docs:'docs.html', sheet:'sheets.html', website:'website.html',
+    voice:'tts.html', tts:'tts.html'
+  };
+  for (const k in map){ if(q.includes(k)){ go(map[k]); return; } }
+  go('editor.html?type=blank');
+});
+document.getElementById('search-input').addEventListener('keydown', e=>{
+  if(e.key==='Enter') document.getElementById('search-btn').click();
+});
+</script>
+</body>
+</html>

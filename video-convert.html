@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Video Converter</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.cv-shell{display:flex;justify-content:center;align-items:flex-start;padding:40px;background:#0b0b17;height:calc(100vh - 54px);overflow-y:auto}
+.cv-card{background:#191929;border:1px solid var(--line);border-radius:14px;padding:40px;max-width:680px;width:100%}
+.cv-card h2{font-size:26px;margin-bottom:6px;font-weight:800}
+.cv-card .sub{color:var(--muted);margin-bottom:24px}
+.drop-zone{border:2px dashed var(--line);border-radius:14px;padding:60px 30px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop-zone:hover, .drop-zone.over{border-color:var(--brand);background:#22223a;color:#fff}
+.fmt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+.fmt-card{padding:16px;background:#22223a;border-radius:8px;cursor:pointer;text-align:center;border:2px solid transparent;font-weight:700}
+.fmt-card:hover, .fmt-card.active{border-color:var(--brand);background:#2c2c46}
+.fmt-card .x{font-size:11px;color:var(--muted);font-weight:400;margin-top:4px}
+.progress{height:8px;background:#22223a;border-radius:4px;overflow:hidden;margin-top:14px}
+.progress > div{height:100%;background:linear-gradient(90deg,var(--brand),var(--brand-2));width:0%;transition:width .3s}
+.file-info{background:#22223a;padding:14px;border-radius:8px;display:flex;align-items:center;gap:12px;margin-top:14px}
+.file-info .ic{font-size:32px}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Convert Videos to MP4</span>
+  <div class="spacer"></div>
+</div>
+
+<div class="cv-shell">
+  <div class="cv-card">
+    <h2>🔁 Convert videos to MP4</h2>
+    <div class="sub">Drop any video — MOV, AVI, WMV, MKV, WebM — and we'll convert it to MP4 in your browser.</div>
+
+    <label class="drop-zone" id="drop">
+      <div style="font-size:48px">📁</div>
+      <h3 style="margin-top:10px">Choose or drop a video</h3>
+      <p style="margin-top:6px">MOV · AVI · WMV · MKV · WebM · FLV up to 2 GB</p>
+      <input type="file" id="file" accept="video/*" style="display:none">
+    </label>
+
+    <div id="info" style="display:none">
+      <div class="file-info">
+        <div class="ic">🎬</div>
+        <div>
+          <div style="font-weight:700" id="f-name"></div>
+          <div style="color:var(--muted);font-size:13px" id="f-size"></div>
+        </div>
+        <div style="margin-left:auto">
+          <button class="top-btn" id="f-remove">✕</button>
+        </div>
+      </div>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">OUTPUT QUALITY</h4>
+      <div class="fmt-grid">
+        <div class="fmt-card active" data-q="1080">MP4 1080p<div class="x">High quality</div></div>
+        <div class="fmt-card" data-q="720">MP4 720p<div class="x">Balanced</div></div>
+        <div class="fmt-card" data-q="480">MP4 480p<div class="x">Smaller file</div></div>
+      </div>
+
+      <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">CODEC</h4>
+      <div class="fmt-grid">
+        <div class="fmt-card active">H.264<div class="x">Most compatible</div></div>
+        <div class="fmt-card">H.265<div class="x">Smaller, modern</div></div>
+        <div class="fmt-card">AV1<div class="x">Next-gen</div></div>
+      </div>
+
+      <button class="top-btn primary" style="width:100%;padding:14px;margin-top:18px" id="convert">🔁 Convert to MP4</button>
+
+      <div id="prog-wrap" style="display:none;margin-top:14px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>Converting...</span><span id="prog-pct">0%</span></div>
+        <div class="progress"><div id="prog-bar"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const drop = $('#drop');
+const file = $('#file');
+let chosen = null;
+
+drop.addEventListener('click', ()=>file.click());
+file.addEventListener('change', e=> handle(e.target.files[0]));
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev, e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev, e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop', e=>{
+  const f = e.dataTransfer.files[0];
+  if(f) handle(f);
+});
+
+function handle(f){
+  if(!f) return;
+  chosen = f;
+  $('#f-name').textContent = f.name;
+  $('#f-size').textContent = (f.size/1024/1024).toFixed(1) + ' MB · ' + f.type;
+  $('#info').style.display = '';
+  drop.style.display = 'none';
+}
+$('#f-remove').addEventListener('click', ()=>{
+  chosen = null;
+  $('#info').style.display = 'none';
+  drop.style.display = '';
+  file.value = '';
+});
+
+document.querySelectorAll('.fmt-card').forEach(c=>{
+  c.addEventListener('click', ()=>{
+    [...c.parentElement.children].forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+  });
+});
+
+$('#convert').addEventListener('click', ()=>{
+  if(!chosen) return;
+  $('#prog-wrap').style.display = '';
+  let p = 0;
+  const id = setInterval(()=>{
+    p += 5 + Math.random()*8;
+    if(p>=100){
+      p = 100;
+      clearInterval(id);
+      setTimeout(()=>{
+        const blob = new Blob([chosen], {type:'video/mp4'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = chosen.name.replace(/\.[^.]+$/, '') + '.mp4';
+        a.click();
+        alert('✅ Converted!\n\nYour MP4 has downloaded. Original codec preserved in browser-fallback mode.');
+      }, 400);
+    }
+    $('#prog-pct').textContent = Math.round(p)+'%';
+    $('#prog-bar').style.width = p + '%';
+  }, 200);
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Websites</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.ws-shell{display:grid;grid-template-columns:280px 1fr 320px;height:calc(100vh - 54px)}
+.ws-side{background:#191929;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.ws-side.right{border-right:none;border-left:1px solid var(--line)}
+.ws-side-tabs{display:flex;flex-shrink:0;background:#22223a;border-bottom:1px solid var(--line)}
+.ws-side-tabs button{flex:1;padding:12px 8px;background:transparent;color:var(--muted);border:none;font-weight:600;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}
+.ws-side-tabs button.active{color:#fff;border-bottom-color:var(--brand);background:linear-gradient(180deg,transparent,rgba(124,58,237,.1))}
+.ws-body{flex:1;overflow-y:auto;padding:14px}
+.ws-body::-webkit-scrollbar{width:8px}
+.ws-body::-webkit-scrollbar-thumb{background:#3a3a5a;border-radius:4px}
+.section-card{padding:10px 12px;background:#22223a;border-radius:8px;margin-bottom:6px;cursor:grab;display:flex;align-items:center;gap:8px;border:2px solid transparent;font-size:13px;color:#fff;font-weight:600}
+.section-card:hover{background:#2c2c46;border-color:var(--brand)}
+.section-card.active{border-color:var(--brand);background:linear-gradient(135deg,rgba(124,58,237,.2),rgba(236,72,153,.2))}
+.section-card.dragging{opacity:0.4}
+.section-card.drag-over{border-color:#facc15}
+.section-card .grip{color:var(--muted);font-size:14px;cursor:grab}
+.section-card .del{margin-left:auto;color:#ef4444;cursor:pointer;font-size:13px;opacity:0}
+.section-card:hover .del{opacity:1}
+
+.add-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.add-tile{padding:14px 8px;background:#22223a;border-radius:8px;cursor:pointer;text-align:center;border:1px solid var(--line);font-size:12px;font-weight:600;color:#fff;transition:transform .12s}
+.add-tile:hover{background:#2c2c46;border-color:var(--brand);transform:translateY(-2px)}
+.add-tile .ic{display:block;font-size:22px;margin-bottom:6px}
+
+.ws-preview{background:#0b0b17;display:flex;flex-direction:column;align-items:center;padding:14px;overflow:hidden}
+.ws-toolbar{display:flex;gap:8px;margin-bottom:14px;background:#11111d;padding:6px 10px;border-radius:10px;align-items:center}
+.ws-toolbar button{padding:8px 14px;background:transparent;color:var(--muted);border:none;font-weight:600;font-size:13px;cursor:pointer;border-radius:6px}
+.ws-toolbar button.active{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+.ws-toolbar button:hover:not(.active){background:#22223a;color:#fff}
+.ws-toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+
+.page-tabs{display:flex;gap:4px;margin-right:auto;align-items:center}
+.page-tab{padding:6px 12px;background:#22223a;color:var(--muted);font-size:12px;font-weight:600;border-radius:6px;cursor:pointer}
+.page-tab.active{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+.page-tab .x{margin-left:6px;opacity:0.6}
+
+.frame-wrap{flex:1;width:100%;display:flex;justify-content:center;overflow:auto;background:#0b0b17;border-radius:12px}
+.frame{background:#fff;width:100%;max-width:1200px;height:100%;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);border-radius:8px;transition:max-width .3s ease, height .3s ease}
+.frame.mobile{max-width:420px;border-radius:24px;height:96%}
+.frame.tablet{max-width:768px;border-radius:18px}
+.frame::-webkit-scrollbar{width:0}
+
+.ws-section{position:relative;cursor:pointer;border:3px solid transparent;transition:border-color .15s}
+.ws-section:hover{border-color:rgba(124,58,237,.4)}
+.ws-section.selected{border-color:var(--brand)}
+.ws-section .section-tools{position:absolute;top:8px;right:8px;background:rgba(17,17,29,.92);border-radius:6px;display:none;gap:2px;padding:3px;z-index:5}
+.ws-section.selected .section-tools{display:flex}
+.ws-section .section-tools button{width:26px;height:26px;background:transparent;border:none;color:#fff;cursor:pointer;border-radius:4px;font-size:12px}
+.ws-section .section-tools button:hover{background:rgba(255,255,255,.15)}
+
+.prop-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.prop-row label{font-size:11px;color:var(--muted);min-width:70px;text-transform:uppercase;font-weight:600;letter-spacing:.4px}
+.prop-row input[type=text], .prop-row input[type=email], .prop-row input[type=number], .prop-row input[type=url], .prop-row select, .prop-row textarea{flex:1;background:#22223a;border:1px solid var(--line);border-radius:6px;padding:7px 9px;color:#fff;font:inherit;font-size:13px;outline:none}
+.prop-row textarea{min-height:60px;resize:vertical}
+.prop-row input[type=color]{width:34px;height:30px;border:1px solid var(--line);background:#22223a;border-radius:6px;cursor:pointer}
+
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.theme-tile{aspect-ratio:1.4;border-radius:8px;cursor:pointer;border:2px solid transparent;position:relative;overflow:hidden}
+.theme-tile:hover{transform:scale(1.04)}
+.theme-tile.active{border-color:var(--brand);box-shadow:0 0 0 2px rgba(124,58,237,.4)}
+.theme-tile .lbl{position:absolute;bottom:4px;left:4px;right:4px;font-size:10px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7);font-weight:700;text-align:center}
+
+.font-card{padding:10px 12px;background:#22223a;border-radius:6px;cursor:pointer;border:1px solid var(--line);margin-bottom:6px;color:#fff}
+.font-card.active{border-color:var(--brand);background:#2c2c46}
+.font-card:hover{background:#2c2c46}
+
+.entry-card{background:#22223a;border-radius:8px;padding:10px;margin-bottom:6px;position:relative}
+.entry-card .del{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#ef4444;color:#fff;display:grid;place-items:center;cursor:pointer;border:none;font-size:11px;opacity:0.7}
+.entry-card .del:hover{opacity:1}
+.add-row-btn{width:100%;padding:8px;background:#22223a;color:#fff;border:1px dashed var(--line);border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-top:6px}
+.add-row-btn:hover{background:#2c2c46;border-color:var(--brand)}
+
+/* ─── SITE STYLES injected per theme ─── */
+.frame .ws-section.hero{padding:80px 40px;text-align:center}
+.frame .ws-section.hero h1{font-size:54px;font-weight:900;margin-bottom:14px;letter-spacing:-1px}
+.frame .ws-section.hero p{font-size:19px;opacity:.92;max-width:680px;margin:0 auto 24px}
+.frame .ws-section.hero button{padding:14px 32px;border-radius:30px;font-weight:800;border:none;font-size:16px;cursor:pointer}
+.frame .ws-section.nav{padding:18px 40px;display:flex;align-items:center;justify-content:space-between}
+.frame .ws-section.nav .logo{font-weight:800;font-size:22px}
+.frame .ws-section.nav .links{display:flex;gap:24px;font-size:14px;font-weight:600}
+.frame .ws-section.nav .links a{cursor:pointer}
+.frame .ws-section.about{padding:80px 40px;text-align:center}
+.frame .ws-section.about h2{font-size:38px;font-weight:800;margin-bottom:18px}
+.frame .ws-section.about p{font-size:18px;line-height:1.7;max-width:760px;margin:0 auto}
+.frame .ws-section.features{padding:80px 40px}
+.frame .ws-section.features h2{font-size:38px;text-align:center;margin-bottom:50px;font-weight:800}
+.frame .ws-section.features .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1080px;margin:0 auto}
+.frame .ws-section.features .card{background:rgba(255,255,255,.08);padding:28px;border-radius:14px;backdrop-filter:blur(20px)}
+.frame .ws-section.features .card .ic{font-size:40px;margin-bottom:12px}
+.frame .ws-section.features .card h3{font-size:18px;font-weight:700;margin-bottom:6px}
+.frame .ws-section.features .card p{font-size:14px;opacity:0.85}
+.frame .ws-section.gallery{padding:80px 40px}
+.frame .ws-section.gallery h2{font-size:38px;text-align:center;margin-bottom:40px;font-weight:800}
+.frame .ws-section.gallery .imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1080px;margin:0 auto}
+.frame .ws-section.gallery .imgs > div{aspect-ratio:1;border-radius:10px;background-size:cover;background-position:center}
+.frame .ws-section.testimonials{padding:80px 40px}
+.frame .ws-section.testimonials h2{font-size:38px;text-align:center;margin-bottom:40px;font-weight:800}
+.frame .ws-section.testimonials .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1080px;margin:0 auto}
+.frame .ws-section.testimonials .quote{background:rgba(255,255,255,.08);padding:24px;border-radius:14px;font-size:14px;line-height:1.6}
+.frame .ws-section.testimonials .author{display:flex;align-items:center;gap:10px;margin-top:14px}
+.frame .ws-section.testimonials .avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px}
+.frame .ws-section.testimonials .name{font-weight:700;font-size:13px}
+.frame .ws-section.testimonials .role{font-size:11px;opacity:0.7}
+.frame .ws-section.pricing{padding:80px 40px}
+.frame .ws-section.pricing h2{font-size:38px;text-align:center;margin-bottom:50px;font-weight:800}
+.frame .ws-section.pricing .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1080px;margin:0 auto}
+.frame .ws-section.pricing .plan{background:rgba(255,255,255,.08);padding:28px;border-radius:14px;text-align:center}
+.frame .ws-section.pricing .plan.featured{transform:scale(1.04);box-shadow:0 14px 40px rgba(0,0,0,.25)}
+.frame .ws-section.pricing .plan h3{font-size:20px;font-weight:700;margin-bottom:6px}
+.frame .ws-section.pricing .plan .price{font-size:46px;font-weight:900;margin-bottom:6px}
+.frame .ws-section.pricing .plan .per{opacity:0.7;font-size:14px;margin-bottom:18px}
+.frame .ws-section.pricing .plan ul{list-style:none;padding:0;margin-bottom:20px;font-size:14px}
+.frame .ws-section.pricing .plan ul li{padding:6px 0}
+.frame .ws-section.pricing .plan button{width:100%;padding:12px;border-radius:8px;border:none;cursor:pointer;font-weight:700}
+.frame .ws-section.contact{padding:80px 40px}
+.frame .ws-section.contact h2{font-size:38px;text-align:center;margin-bottom:30px;font-weight:800}
+.frame .ws-section.contact form{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.frame .ws-section.contact input, .frame .ws-section.contact textarea{padding:12px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:inherit;font:inherit;outline:none}
+.frame .ws-section.contact textarea{min-height:120px;resize:vertical}
+.frame .ws-section.contact button{padding:14px;border-radius:8px;border:none;cursor:pointer;font-weight:800}
+.frame .ws-section.cta{padding:80px 40px;text-align:center}
+.frame .ws-section.cta h2{font-size:38px;font-weight:800;margin-bottom:12px}
+.frame .ws-section.cta p{font-size:18px;opacity:0.9;margin-bottom:24px;max-width:600px;margin-left:auto;margin-right:auto}
+.frame .ws-section.cta button{padding:14px 32px;border-radius:30px;border:none;font-weight:800;font-size:16px;cursor:pointer}
+.frame .ws-section.footer{padding:40px;text-align:center;font-size:13px;opacity:0.7}
+.frame .ws-section.footer .links{margin-bottom:14px;display:flex;gap:16px;justify-content:center;font-size:13px}
+
+/* Mobile layout overrides */
+.frame.mobile .ws-section.features .grid, .frame.mobile .ws-section.testimonials .grid, .frame.mobile .ws-section.pricing .grid{grid-template-columns:1fr}
+.frame.mobile .ws-section.gallery .imgs{grid-template-columns:1fr 1fr}
+.frame.mobile .ws-section.hero h1{font-size:38px}
+.frame.mobile .ws-section.about h2, .frame.mobile .ws-section.features h2, .frame.mobile .ws-section.gallery h2, .frame.mobile .ws-section.testimonials h2, .frame.mobile .ws-section.pricing h2, .frame.mobile .ws-section.contact h2, .frame.mobile .ws-section.cta h2{font-size:26px}
+.frame.mobile .ws-section{padding-left:20px !important;padding-right:20px !important}
+.frame.mobile .ws-section.nav .links{display:none}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Websites</span>
+  <input class="doc-title" id="doc-title" value="My website" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="btn-undo">↶</button>
+  <button class="top-btn" id="btn-redo">↷</button>
+  <button class="top-btn" id="btn-preview">👁 Preview</button>
+  <button class="top-btn primary" id="btn-publish">🚀 Publish</button>
+</div>
+
+<div class="ws-shell">
+
+  <!-- Left sidebar: Sections / Add new -->
+  <aside class="ws-side">
+    <div class="ws-side-tabs">
+      <button class="active" data-side="sections">Sections</button>
+      <button data-side="add">+ Add</button>
+    </div>
+
+    <div class="ws-body" data-pane="sections">
+      <p class="muted" style="font-size:11px;margin-bottom:10px">Drag to reorder. Click to edit.</p>
+      <div id="section-list"></div>
+    </div>
+
+    <div class="ws-body" data-pane="add" style="display:none">
+      <p class="muted" style="font-size:11px;margin-bottom:10px">Click to add a section to the current page.</p>
+      <div class="add-grid" id="add-grid"></div>
+    </div>
+  </aside>
+
+  <!-- Center: Preview -->
+  <section class="ws-preview">
+    <div class="ws-toolbar">
+      <div class="page-tabs" id="page-tabs"></div>
+      <button id="add-page" title="Add page">+ Page</button>
+      <div class="sep"></div>
+      <button id="vp-mobile" title="Mobile view">📱</button>
+      <button id="vp-tablet" title="Tablet view">📱+</button>
+      <button class="active" id="vp-desktop" title="Desktop view">💻</button>
+    </div>
+    <div class="frame-wrap">
+      <div class="frame" id="frame"></div>
+    </div>
+  </section>
+
+  <!-- Right sidebar: Properties / Design -->
+  <aside class="ws-side right">
+    <div class="ws-side-tabs">
+      <button class="active" data-side="props">Edit</button>
+      <button data-side="design">Design</button>
+      <button data-side="settings">Site</button>
+    </div>
+
+    <div class="ws-body" data-pane="props">
+      <div id="props-default" class="muted" style="font-size:12px;text-align:center;padding:30px 10px">
+        Click any section in the preview to edit its content.
+      </div>
+      <div id="props-editor" style="display:none"></div>
+    </div>
+
+    <div class="ws-body" data-pane="design" style="display:none">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Theme</h4>
+      <div class="theme-grid" id="theme-grid"></div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Primary color</h4>
+      <input type="color" id="primary-color" style="width:100%;height:36px;border-radius:6px;background:#22223a;border:1px solid var(--line);cursor:pointer">
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Accent color</h4>
+      <input type="color" id="accent-color" style="width:100%;height:36px;border-radius:6px;background:#22223a;border:1px solid var(--line);cursor:pointer">
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Font family</h4>
+      <div id="font-list"></div>
+    </div>
+
+    <div class="ws-body" data-pane="settings" style="display:none">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Site info</h4>
+      <div class="prop-row"><label>Title</label><input type="text" id="site-title" value="My Brody Site"></div>
+      <div class="prop-row"><label>Subdomain</label><input type="text" id="site-domain" value="my-site"></div>
+      <div class="prop-row"><label>SEO desc.</label><textarea id="site-meta">Built with Brody — beautiful one-page websites that publish in seconds.</textarea></div>
+      <div class="prop-row"><label>Favicon</label><input type="text" id="site-favicon" value="✨" placeholder="Emoji or URL"></div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Analytics</h4>
+      <div class="prop-row"><label>GA ID</label><input type="text" id="ga-id" placeholder="G-XXXXXXXXXX"></div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px">Export / save</h4>
+      <button class="add-row-btn" id="export-zip">⬇ Download HTML</button>
+      <button class="add-row-btn" id="export-json">💾 Save as Brody file</button>
+      <button class="add-row-btn" id="import-json">📁 Load Brody file</button>
+      <input id="import-input" type="file" accept=".json" style="display:none">
+    </div>
+  </aside>
+</div>
+
+<input type="file" id="image-upload" accept="image/*" style="display:none">
+
+<script src="scripts/auth.js"></script>
+<script src="scripts/website.js"></script>
+</body>
+</html>

@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Whiteboard</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.wb-shell{display:grid;grid-template-columns:72px 1fr;height:calc(100vh - 54px)}
+.wb-canvas{background:#fafaff;overflow:hidden;position:relative;user-select:none;-webkit-user-select:none}
+.wb-svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* Background grid drawn into the SVG itself so it scales/pans with content */
+
+.wb-toolbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#11111d;border-radius:12px;padding:6px;display:flex;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:10}
+.wb-tool{padding:8px 12px;border-radius:8px;color:#fff;cursor:pointer;font-size:16px;background:transparent;border:none;min-width:38px}
+.wb-tool:hover{background:#22223a}
+.wb-tool.active{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+
+.wb-color-bar{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:#11111d;padding:6px;border-radius:10px;z-index:10}
+.wb-col{width:24px;height:24px;border-radius:6px;cursor:pointer;border:2px solid transparent}
+.wb-col.active{border-color:#fff;box-shadow:0 0 0 2px var(--brand)}
+
+.wb-stroke-bar{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#11111d;border-radius:10px;padding:7px 14px;display:flex;align-items:center;gap:10px;z-index:10;color:#fff;font-size:12px}
+.wb-stroke-bar input{width:120px}
+
+/* Zoom/pan HUD at bottom-right */
+.wb-zoom-bar{position:absolute;bottom:18px;right:18px;background:#11111d;border-radius:10px;padding:5px 6px;display:flex;align-items:center;gap:4px;z-index:10}
+.wb-zoom-bar button{padding:6px 10px;color:#fff;font-weight:600;background:transparent;border:none;border-radius:6px;cursor:pointer;font-size:13px}
+.wb-zoom-bar button:hover{background:#22223a}
+.wb-zoom-bar .pct{font-size:12px;color:var(--muted);min-width:48px;text-align:center;font-family:monospace}
+
+/* Mini-map (overview) */
+.wb-minimap{position:absolute;top:18px;right:18px;width:180px;height:120px;background:rgba(17,17,29,.9);border:1px solid var(--line);border-radius:8px;z-index:10;overflow:hidden;cursor:crosshair}
+.wb-minimap canvas{display:block;width:100%;height:100%}
+.wb-minimap .vp{position:absolute;border:2px solid #facc15;background:rgba(250,204,21,.1);pointer-events:none}
+
+/* Tool cursors */
+.wb-svg.tool-select{cursor:default}
+.wb-svg.tool-hand,
+.wb-svg.tool-pan{cursor:grab}
+.wb-svg.tool-pan.panning,
+.wb-svg.tool-hand.panning{cursor:grabbing}
+.wb-svg.tool-pen, .wb-svg.tool-rect, .wb-svg.tool-circle, .wb-svg.tool-arrow{cursor:crosshair}
+.wb-svg.tool-text, .wb-svg.tool-sticky, .wb-svg.tool-image, .wb-svg.tool-table{cursor:cell}
+.wb-svg.tool-eraser{cursor:not-allowed}
+
+.wb-svg .shape{cursor:move}
+.wb-svg.tool-hand .shape, .wb-svg.tool-pan .shape{cursor:grab}
+.wb-svg.tool-eraser .shape{cursor:not-allowed}
+
+/* Table dialog */
+#wb-table-dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:grid;place-items:center}
+#wb-table-dlg .td-panel{background:#191929;border:1px solid var(--line);border-radius:14px;padding:22px;width:360px;color:#fff;box-shadow:0 16px 50px rgba(0,0,0,.7)}
+#wb-table-dlg h3{font-size:17px;margin-bottom:6px}
+#wb-table-dlg .td-hint{color:var(--muted);font-size:12px;margin-bottom:14px}
+#wb-table-dlg .td-picker{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;padding:8px;background:#11111d;border-radius:8px;margin-bottom:8px}
+#wb-table-dlg .td-cell{aspect-ratio:1;background:#22223a;border-radius:2px;cursor:pointer;transition:background .1s}
+#wb-table-dlg .td-cell.hot{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+#wb-table-dlg .td-readout{text-align:center;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:14px}
+#wb-table-dlg .td-row{display:flex;gap:10px;margin-bottom:10px}
+#wb-table-dlg .td-row label{flex:1;display:flex;flex-direction:column;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;gap:4px}
+#wb-table-dlg .td-row input[type=number],#wb-table-dlg .td-row input[type=color]{background:#22223a;border:1px solid var(--line);border-radius:6px;padding:6px;color:#fff;font:inherit}
+#wb-table-dlg .td-row input[type=checkbox]{align-self:flex-start;width:18px;height:18px}
+#wb-table-dlg .td-actions{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+#wb-table-dlg .td-btn{padding:9px 18px;border-radius:8px;background:#22223a;color:#fff;font-weight:600;font-size:13px;cursor:pointer;border:none}
+#wb-table-dlg .td-btn:hover{background:#2c2c46}
+#wb-table-dlg .td-btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+
+/* Table inside foreignObject */
+.wb-svg foreignObject .wb-table th, .wb-svg foreignObject .wb-table td{outline:none}
+.wb-svg foreignObject .wb-table td:focus,.wb-svg foreignObject .wb-table th:focus{outline:2px solid #7c3aed;outline-offset:-2px}
+
+/* Spacebar pan indicator */
+.wb-space-hint{position:absolute;top:14px;left:14px;background:#11111d;color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:11}
+.wb-space-hint.show{opacity:.9}
+.wb-space-hint kbd{background:#22223a;padding:2px 6px;border-radius:4px;font-family:monospace;font-size:11px}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted);margin-left:8px">Whiteboard</span>
+  <input class="doc-title" value="My whiteboard" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="wb-undo">↶ Undo</button>
+  <button class="top-btn" id="wb-redo">↷ Redo</button>
+  <button class="top-btn" id="wb-clear">🗑 Clear</button>
+  <button class="top-btn primary" id="wb-export">⬇ Export PNG</button>
+</div>
+
+<div class="wb-shell">
+  <aside class="sidebar">
+    <button class="side-btn active"><span class="ic">▦</span>Board</button>
+    <button class="side-btn" id="wb-bg-toggle"><span class="ic">⊞</span>Grid</button>
+    <button class="side-btn" id="wb-fit"><span class="ic">⤢</span>Fit</button>
+    <button class="side-btn" id="wb-home"><span class="ic">🏠</span>Home</button>
+  </aside>
+
+  <section class="wb-canvas" id="wb-canvas">
+    <svg class="wb-svg tool-select" id="wb-svg" preserveAspectRatio="xMidYMid slice">
+      <!-- Background pattern for grid -->
+      <defs>
+        <pattern id="grid-dots" patternUnits="userSpaceOnUse" width="40" height="40">
+          <circle cx="2" cy="2" r="1.2" fill="#cbd5e1"/>
+        </pattern>
+        <pattern id="grid-lines" patternUnits="userSpaceOnUse" width="40" height="40">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <!-- Bg rect filled with the current pattern -->
+      <rect id="bg-rect" x="-50000" y="-50000" width="100000" height="100000" fill="url(#grid-dots)"/>
+      <!-- Content layer (all user-drawn shapes go here) -->
+      <g id="content-layer"></g>
+    </svg>
+
+    <input type="file" id="wb-img-input" accept="image/*" style="display:none">
+
+    <div class="wb-space-hint" id="wb-space-hint">
+      Hold <kbd>Space</kbd> + drag to pan · <kbd>Ctrl</kbd> + scroll to zoom
+    </div>
+
+    <div class="wb-toolbar">
+      <button class="wb-tool active" data-tool="select" title="Select / move (V)">↖</button>
+      <button class="wb-tool" data-tool="hand" title="Pan (H or hold Space)">✋</button>
+      <button class="wb-tool" data-tool="pen" title="Pen (P)">✏️</button>
+      <button class="wb-tool" data-tool="rect" title="Rectangle (R)">▭</button>
+      <button class="wb-tool" data-tool="circle" title="Ellipse (O)">○</button>
+      <button class="wb-tool" data-tool="arrow" title="Arrow (A)">→</button>
+      <button class="wb-tool" data-tool="text" title="Text (T)">T</button>
+      <button class="wb-tool" data-tool="sticky" title="Sticky note (N)">📌</button>
+      <button class="wb-tool" data-tool="image" title="Image (I)">🖼</button>
+      <button class="wb-tool" data-tool="table" title="Table">▦</button>
+      <button class="wb-tool" data-tool="eraser" title="Eraser (E)">🧽</button>
+    </div>
+
+    <div class="wb-color-bar" id="wb-colors"></div>
+
+    <div class="wb-stroke-bar">
+      <span>Stroke</span>
+      <input type="range" id="stroke-w" min="1" max="20" value="3">
+      <span id="stroke-val">3px</span>
+    </div>
+
+    <!-- Mini-map for navigation -->
+    <div class="wb-minimap" id="wb-minimap">
+      <canvas id="wb-mini-canvas" width="360" height="240"></canvas>
+      <div class="vp" id="wb-mini-vp"></div>
+    </div>
+
+    <!-- Zoom/pan HUD -->
+    <div class="wb-zoom-bar">
+      <button id="zoom-out" title="Zoom out (Ctrl+−)">−</button>
+      <span class="pct" id="zoom-display">100%</span>
+      <button id="zoom-in" title="Zoom in (Ctrl++)">+</button>
+      <button id="zoom-fit" title="Fit content (F)">⤢</button>
+      <button id="zoom-100" title="100% (Ctrl+0)">1:1</button>
+    </div>
+  </section>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const svg = $('#wb-svg');
+const contentLayer = $('#content-layer');
+const bgRect = $('#bg-rect');
+const wbCanvas = $('#wb-canvas');
+const NS = 'http://www.w3.org/2000/svg';
+const XLINK = 'http://www.w3.org/1999/xlink';
+
+// ============ INFINITE CANVAS STATE ============
+const view = {
+  // viewBox top-left (in canvas/world coordinates)
+  x: 0,
+  y: 0,
+  // pixels per canvas unit (1 = identity, 0.5 = zoomed out 2x, 2 = zoomed in 2x)
+  zoom: 1
+};
+
+// Available tools
+let tool = 'select';
+let prevTool = 'select';   // remembered when temporarily switching to Hand via Space
+let spaceHeld = false;
+let panning = false;
+let color = '#1a1a2e';
+let strokeW = 3;
+let drawing = false;
+let currentEl = null;
+let bgStyle = 'dots';      // 'dots' | 'lines' | 'none'
+
+// History
+const history = [];
+let historyIndex = -1;
+
+const colors = ['#1a1a2e','#7c3aed','#ec4899','#06b6d4','#facc15','#10b981','#ef4444','#f59e0b','#3b82f6','#ffffff'];
+const cbar = $('#wb-colors');
+colors.forEach((c, i) => {
+  const b = document.createElement('div');
+  b.className = 'wb-col' + (i === 0 ? ' active' : '');
+  b.style.background = c;
+  if(c === '#ffffff') b.style.border = '2px solid #ccc';
+  b.addEventListener('click', () => {
+    color = c;
+    document.querySelectorAll('.wb-col').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+  });
+  cbar.appendChild(b);
+});
+
+// ============ VIEWBOX HELPERS ============
+function applyViewBox(){
+  const rect = wbCanvas.getBoundingClientRect();
+  const vw = rect.width / view.zoom;
+  const vh = rect.height / view.zoom;
+  svg.setAttribute('viewBox', `${view.x} ${view.y} ${vw} ${vh}`);
+  $('#zoom-display').textContent = Math.round(view.zoom * 100) + '%';
+  // Keep the background grid pinned to world-space (its pattern repeats automatically)
+  // because we draw it on a huge rect with pattern fill.
+  updateMinimap();
+}
+
+// Convert screen pixel coords to canvas (world) coords
+function toCanvas(clientX, clientY){
+  const r = svg.getBoundingClientRect();
+  return {
+    x: view.x + (clientX - r.left) / (r.width  / (r.width  / view.zoom)),
+    y: view.y + (clientY - r.top)  / (r.height / (r.height / view.zoom))
+  };
+  // Simplified: (clientX - r.left)/zoom
+}
+// Actually let's use SVG's built-in coordinate transform — more reliable
+function pt(e){
+  const p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+// ============ ZOOM ============
+function zoomAt(clientX, clientY, factor){
+  const r = svg.getBoundingClientRect();
+  // Point under cursor in world coords (before zoom)
+  const worldX = view.x + (clientX - r.left) / view.zoom;
+  const worldY = view.y + (clientY - r.top)  / view.zoom;
+  // New zoom (clamped)
+  view.zoom = Math.max(0.05, Math.min(8, view.zoom * factor));
+  // Re-anchor so the same world point stays under the cursor
+  view.x = worldX - (clientX - r.left) / view.zoom;
+  view.y = worldY - (clientY - r.top)  / view.zoom;
+  applyViewBox();
+}
+
+function setZoom(z){
+  const r = svg.getBoundingClientRect();
+  zoomAt(r.left + r.width/2, r.top + r.height/2, z / view.zoom);
+}
+
+// ============ MOUSE / WHEEL ============
+// Wheel: Ctrl+wheel = zoom; otherwise = pan vertically (or trackpad two-finger pan)
+wbCanvas.addEventListener('wheel', e => {
+  if(e.ctrlKey || e.metaKey){
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoomAt(e.clientX, e.clientY, factor);
+  } else {
+    // Pan with wheel (works with trackpads too)
+    e.preventDefault();
+    view.x += e.deltaX / view.zoom;
+    view.y += e.deltaY / view.zoom;
+    applyViewBox();
+  }
+}, { passive: false });
+
+// ============ PANNING ============
+function startPan(e){
+  panning = true;
+  svg.classList.add('panning');
+  const startX = e.clientX, startY = e.clientY;
+  const ox = view.x, oy = view.y;
+  const move = ev => {
+    view.x = ox - (ev.clientX - startX) / view.zoom;
+    view.y = oy - (ev.clientY - startY) / view.zoom;
+    applyViewBox();
+  };
+  const up = () => {
+    panning = false;
+    svg.classList.remove('panning');
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+}
+
+// ============ TOOL SELECTION ============
+function setTool(t, ephemeral = false){
+  if(!ephemeral) prevTool = t;
+  tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+  svg.className.baseVal = 'wb-svg tool-' + t;
+  if(t === 'image') $('#wb-img-input').click();
+  // When picking 'hand' or 'select', cancel any in-progress drawing
+  if(t === 'hand' || t === 'select') { drawing = false; currentEl = null; }
+}
+
+document.querySelectorAll('[data-tool]').forEach(b => {
+  b.addEventListener('click', () => setTool(b.dataset.tool));
+});
+
+$('#stroke-w').addEventListener('input', e => {
+  strokeW = parseInt(e.target.value);
+  $('#stroke-val').textContent = strokeW + 'px';
+});
+
+// ============ HISTORY ============
+function snapshot(){
+  history.length = historyIndex + 1;
+  history.push(contentLayer.innerHTML);
+  historyIndex = history.length - 1;
+  if(history.length > 50){ history.shift(); historyIndex--; }
+}
+function undo(){
+  if(historyIndex > 0){
+    historyIndex--;
+    contentLayer.innerHTML = history[historyIndex];
+    [...contentLayer.children].forEach(makeMovable);
+    updateMinimap();
+  }
+}
+function redo(){
+  if(historyIndex < history.length - 1){
+    historyIndex++;
+    contentLayer.innerHTML = history[historyIndex];
+    [...contentLayer.children].forEach(makeMovable);
+    updateMinimap();
+  }
+}
+
+// ============ MAKE SHAPE MOVABLE ============
+function makeMovable(el){
+  el.classList.add('shape');
+  el.addEventListener('mousedown', e => {
+    if(tool === 'hand' || spaceHeld) return; // pan instead
+    if(tool === 'eraser'){
+      e.stopPropagation();
+      snapshot();
+      el.remove();
+      updateMinimap();
+      return;
+    }
+    if(tool !== 'select') return;
+    e.stopPropagation();
+    const start = pt(e);
+    const tag = el.tagName;
+    const orig = {};
+    if(tag === 'rect' || tag === 'image' || tag === 'foreignObject'){
+      orig.x = +el.getAttribute('x'); orig.y = +el.getAttribute('y');
+    } else if(tag === 'ellipse'){
+      orig.cx = +el.getAttribute('cx'); orig.cy = +el.getAttribute('cy');
+    } else if(tag === 'text'){
+      orig.x = +el.getAttribute('x'); orig.y = +el.getAttribute('y');
+    } else if(tag === 'g' || tag === 'path'){
+      const m = (el.getAttribute('transform') || '').match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+      orig.tx = m ? +m[1] : 0;
+      orig.ty = m ? +m[2] : 0;
+    }
+    let moved = false;
+    const move = ev => {
+      const p = pt(ev);
+      const dx = p.x - start.x, dy = p.y - start.y;
+      if(Math.abs(dx) + Math.abs(dy) > 1) moved = true;
+      if(tag === 'rect' || tag === 'image' || tag === 'foreignObject'){
+        el.setAttribute('x', orig.x + dx);
+        el.setAttribute('y', orig.y + dy);
+      } else if(tag === 'ellipse'){
+        el.setAttribute('cx', orig.cx + dx);
+        el.setAttribute('cy', orig.cy + dy);
+      } else if(tag === 'text'){
+        el.setAttribute('x', orig.x + dx);
+        el.setAttribute('y', orig.y + dy);
+      } else if(tag === 'g' || tag === 'path'){
+        el.setAttribute('transform', `translate(${orig.tx + dx} ${orig.ty + dy})`);
+      }
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      if(moved) { snapshot(); updateMinimap(); }
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+  // Dbl-click text/sticky to edit
+  if(el.tagName === 'text' || el.tagName === 'g'){
+    el.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      if(el.tagName === 'text'){
+        const t = prompt('Edit text:', el.textContent);
+        if(t !== null){ el.textContent = t; snapshot(); updateMinimap(); }
+      } else if(el.classList.contains('sticky')){
+        const lines = [...el.querySelectorAll('text')].map(t => t.textContent).join('\n');
+        const t = prompt('Edit sticky:', lines);
+        if(t !== null){
+          el.querySelectorAll('text').forEach(n => n.remove());
+          const rect = el.querySelector('rect');
+          const x = +rect.getAttribute('x'), y = +rect.getAttribute('y');
+          t.split('\n').forEach((line, i) => {
+            const tx = document.createElementNS(NS, 'text');
+            tx.setAttribute('x', x + 12);
+            tx.setAttribute('y', y + 30 + i * 22);
+            tx.setAttribute('fill', '#5b3b00');
+            tx.setAttribute('font-size', 16);
+            tx.setAttribute('font-weight', 600);
+            tx.textContent = line;
+            el.appendChild(tx);
+          });
+          snapshot(); updateMinimap();
+        }
+      }
+    });
+  }
+}
+
+// ============ DRAWING ============
+svg.addEventListener('mousedown', e => {
+  // Middle button or Space+drag pans regardless of tool
+  if(e.button === 1 || spaceHeld){
+    e.preventDefault();
+    startPan(e);
+    return;
+  }
+  // Hand tool also pans
+  if(tool === 'hand'){
+    if(e.target !== svg && !e.target.classList.contains('shape') && e.target !== bgRect && e.target !== contentLayer) return;
+    startPan(e);
+    return;
+  }
+  if(e.target !== svg && e.target !== bgRect && e.target !== contentLayer && tool !== 'eraser') return;
+
+  const p = pt(e);
+  drawing = true;
+  if(tool === 'pen'){
+    currentEl = document.createElementNS(NS, 'path');
+    currentEl.setAttribute('stroke', color);
+    currentEl.setAttribute('stroke-width', strokeW);
+    currentEl.setAttribute('fill', 'none');
+    currentEl.setAttribute('stroke-linecap', 'round');
+    currentEl.setAttribute('stroke-linejoin', 'round');
+    currentEl.setAttribute('d', `M${p.x},${p.y}`);
+    contentLayer.appendChild(currentEl);
+  } else if(tool === 'rect'){
+    currentEl = document.createElementNS(NS, 'rect');
+    currentEl.setAttribute('x', p.x); currentEl.setAttribute('y', p.y);
+    currentEl.setAttribute('width', 0); currentEl.setAttribute('height', 0);
+    currentEl.setAttribute('fill', 'none');
+    currentEl.setAttribute('stroke', color);
+    currentEl.setAttribute('stroke-width', strokeW);
+    currentEl.setAttribute('rx', 6);
+    currentEl.dataset.sx = p.x; currentEl.dataset.sy = p.y;
+    contentLayer.appendChild(currentEl);
+  } else if(tool === 'circle'){
+    currentEl = document.createElementNS(NS, 'ellipse');
+    currentEl.setAttribute('cx', p.x); currentEl.setAttribute('cy', p.y);
+    currentEl.setAttribute('rx', 0); currentEl.setAttribute('ry', 0);
+    currentEl.setAttribute('fill', 'none');
+    currentEl.setAttribute('stroke', color);
+    currentEl.setAttribute('stroke-width', strokeW);
+    currentEl.dataset.sx = p.x; currentEl.dataset.sy = p.y;
+    contentLayer.appendChild(currentEl);
+  } else if(tool === 'arrow'){
+    currentEl = document.createElementNS(NS, 'g');
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', p.x); ln.setAttribute('y1', p.y);
+    ln.setAttribute('x2', p.x); ln.setAttribute('y2', p.y);
+    ln.setAttribute('stroke', color);
+    ln.setAttribute('stroke-width', strokeW);
+    ln.setAttribute('stroke-linecap', 'round');
+    currentEl.appendChild(ln);
+    currentEl.dataset.sx = p.x; currentEl.dataset.sy = p.y;
+    contentLayer.appendChild(currentEl);
+  } else if(tool === 'text'){
+    drawing = false;
+    const t = prompt('Text:');
+    if(t){
+      const el = document.createElementNS(NS, 'text');
+      el.setAttribute('x', p.x); el.setAttribute('y', p.y);
+      el.setAttribute('fill', color);
+      el.setAttribute('font-size', 24);
+      el.setAttribute('font-weight', 600);
+      el.setAttribute('font-family', 'Inter, sans-serif');
+      el.textContent = t;
+      contentLayer.appendChild(el);
+      makeMovable(el);
+      snapshot(); updateMinimap();
+    }
+  } else if(tool === 'sticky'){
+    drawing = false;
+    const t = prompt('Sticky note text:');
+    if(t){
+      const g = document.createElementNS(NS, 'g');
+      g.classList.add('sticky');
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', p.x); r.setAttribute('y', p.y);
+      r.setAttribute('width', 180); r.setAttribute('height', 140);
+      r.setAttribute('fill', '#facc15');
+      r.setAttribute('stroke', '#a16207');
+      r.setAttribute('stroke-width', 1);
+      r.setAttribute('rx', 4);
+      r.setAttribute('filter', 'drop-shadow(0 4px 8px rgba(0,0,0,.2))');
+      g.appendChild(r);
+      t.split('\n').forEach((line, i) => {
+        const tx = document.createElementNS(NS, 'text');
+        tx.setAttribute('x', p.x + 12);
+        tx.setAttribute('y', p.y + 30 + i * 22);
+        tx.setAttribute('fill', '#5b3b00');
+        tx.setAttribute('font-size', 16);
+        tx.setAttribute('font-weight', 600);
+        tx.textContent = line;
+        g.appendChild(tx);
+      });
+      contentLayer.appendChild(g);
+      makeMovable(g);
+      snapshot(); updateMinimap();
+    }
+  } else if(tool === 'image'){
+    drawing = false;
+  } else if(tool === 'table'){
+    drawing = false;
+    openTableDialog(p);
+  } else if(tool === 'eraser'){
+    drawing = false;
+  }
+});
+
+svg.addEventListener('mousemove', e => {
+  if(!drawing || !currentEl) return;
+  const p = pt(e);
+  if(tool === 'pen'){
+    currentEl.setAttribute('d', currentEl.getAttribute('d') + ` L${p.x},${p.y}`);
+  } else if(tool === 'rect'){
+    const sx = +currentEl.dataset.sx, sy = +currentEl.dataset.sy;
+    currentEl.setAttribute('x', Math.min(sx, p.x));
+    currentEl.setAttribute('y', Math.min(sy, p.y));
+    currentEl.setAttribute('width',  Math.abs(p.x - sx));
+    currentEl.setAttribute('height', Math.abs(p.y - sy));
+  } else if(tool === 'circle'){
+    const sx = +currentEl.dataset.sx, sy = +currentEl.dataset.sy;
+    currentEl.setAttribute('cx', (sx + p.x) / 2);
+    currentEl.setAttribute('cy', (sy + p.y) / 2);
+    currentEl.setAttribute('rx', Math.abs(p.x - sx) / 2);
+    currentEl.setAttribute('ry', Math.abs(p.y - sy) / 2);
+  } else if(tool === 'arrow'){
+    const ln = currentEl.querySelector('line');
+    ln.setAttribute('x2', p.x); ln.setAttribute('y2', p.y);
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  if(!drawing || !currentEl) return;
+  if(tool === 'arrow'){
+    const ln = currentEl.querySelector('line');
+    const x1 = +ln.getAttribute('x1'), y1 = +ln.getAttribute('y1');
+    const x2 = +ln.getAttribute('x2'), y2 = +ln.getAttribute('y2');
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const sz = 14 + strokeW;
+    const head = document.createElementNS(NS, 'polygon');
+    const p1 = `${x2},${y2}`;
+    const p2 = `${x2 - sz*Math.cos(ang-Math.PI/7)},${y2 - sz*Math.sin(ang-Math.PI/7)}`;
+    const p3 = `${x2 - sz*Math.cos(ang+Math.PI/7)},${y2 - sz*Math.sin(ang+Math.PI/7)}`;
+    head.setAttribute('points', `${p1} ${p2} ${p3}`);
+    head.setAttribute('fill', color);
+    currentEl.appendChild(head);
+  }
+  makeMovable(currentEl);
+  currentEl = null;
+  drawing = false;
+  snapshot(); updateMinimap();
+});
+
+// ============ TABLE TOOL ============
+function openTableDialog(p){
+  document.querySelector('#wb-table-dlg')?.remove();
+  const dlg = document.createElement('div');
+  dlg.id = 'wb-table-dlg';
+  dlg.innerHTML = `
+    <div class="td-panel">
+      <h3>▦ Insert table</h3>
+      <p class="td-hint">Hover the grid to pick a size, or type custom values below.</p>
+      <div class="td-picker" id="td-picker"></div>
+      <div class="td-readout" id="td-readout">3 × 3 table</div>
+      <div class="td-row">
+        <label>Rows <input type="number" id="td-rows" value="3" min="1" max="30"></label>
+        <label>Columns <input type="number" id="td-cols" value="3" min="1" max="20"></label>
+      </div>
+      <div class="td-row">
+        <label>Cell W <input type="number" id="td-cw" value="120" min="40" max="500"></label>
+        <label>Cell H <input type="number" id="td-ch" value="40" min="24" max="200"></label>
+      </div>
+      <div class="td-row">
+        <label>Header? <input type="checkbox" id="td-header" checked></label>
+        <label>Border <input type="color" id="td-border" value="#1a1a2e"></label>
+      </div>
+      <div class="td-actions">
+        <button class="td-btn" id="td-cancel">Cancel</button>
+        <button class="td-btn primary" id="td-create">Insert</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(dlg);
+  const picker = document.getElementById('td-picker');
+  let hovR = 3, hovC = 3;
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 10; c++){
+      const cell = document.createElement('div');
+      cell.className = 'td-cell';
+      cell.dataset.r = r+1; cell.dataset.c = c+1;
+      cell.addEventListener('mouseenter', () => {
+        hovR = +cell.dataset.r; hovC = +cell.dataset.c;
+        document.getElementById('td-rows').value = hovR;
+        document.getElementById('td-cols').value = hovC;
+        document.getElementById('td-readout').textContent = `${hovR} × ${hovC} table`;
+        picker.querySelectorAll('.td-cell').forEach(x => {
+          x.classList.toggle('hot', +x.dataset.r <= hovR && +x.dataset.c <= hovC);
+        });
+      });
+      cell.addEventListener('click', () => insertTable(p, hovR, hovC));
+      picker.appendChild(cell);
+    }
+  }
+  picker.querySelectorAll('.td-cell').forEach(x => {
+    x.classList.toggle('hot', +x.dataset.r <= 3 && +x.dataset.c <= 3);
+  });
+  document.getElementById('td-rows').addEventListener('input', e => { document.getElementById('td-readout').textContent = `${e.target.value} × ${document.getElementById('td-cols').value} table`; });
+  document.getElementById('td-cols').addEventListener('input', e => { document.getElementById('td-readout').textContent = `${document.getElementById('td-rows').value} × ${e.target.value} table`; });
+  document.getElementById('td-cancel').addEventListener('click', () => dlg.remove());
+  document.getElementById('td-create').addEventListener('click', () => {
+    const rows = Math.max(1, Math.min(30, +document.getElementById('td-rows').value));
+    const cols = Math.max(1, Math.min(20, +document.getElementById('td-cols').value));
+    insertTable(p, rows, cols);
+  });
+  dlg.addEventListener('click', e => { if(e.target === dlg) dlg.remove(); });
+}
+
+function insertTable(p, rows, cols){
+  const cw = +document.getElementById('td-cw').value;
+  const ch = +document.getElementById('td-ch').value;
+  const border = document.getElementById('td-border').value;
+  const header = document.getElementById('td-header').checked;
+  const totalW = cw * cols, totalH = ch * rows;
+  const fo = document.createElementNS(NS, 'foreignObject');
+  fo.setAttribute('x', p.x); fo.setAttribute('y', p.y);
+  fo.setAttribute('width', totalW); fo.setAttribute('height', totalH);
+  let html = `<table xmlns="http://www.w3.org/1999/xhtml" class="wb-table" style="border-collapse:collapse;background:#fff;font-family:Inter,sans-serif;font-size:13px;color:#1a1a2e;width:${totalW}px;height:${totalH}px">`;
+  for(let r = 0; r < rows; r++){
+    html += '<tr>';
+    for(let c = 0; c < cols; c++){
+      const isHeader = header && r === 0;
+      const tag = isHeader ? 'th' : 'td';
+      const bg  = isHeader ? '#7c3aed' : '#fff';
+      const col = isHeader ? '#fff' : '#1a1a2e';
+      const fw  = isHeader ? '700' : '400';
+      const txt = isHeader ? (c === 0 ? 'Header' : 'Column ' + (c+1)) : '';
+      html += `<${tag} contenteditable="true" style="border:1px solid ${border};padding:6px 10px;width:${cw}px;height:${ch}px;background:${bg};color:${col};font-weight:${fw};vertical-align:middle">${txt}</${tag}>`;
+    }
+    html += '</tr>';
+  }
+  html += '</table>';
+  fo.innerHTML = html;
+  contentLayer.appendChild(fo);
+  makeMovable(fo);
+  snapshot(); updateMinimap();
+  document.querySelector('#wb-table-dlg')?.remove();
+}
+
+// ============ IMAGE UPLOAD ============
+$('#wb-img-input').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 320;
+      const k = Math.min(max / img.width, max / img.height, 1);
+      const w = img.width * k, h = img.height * k;
+      const rect = svg.getBoundingClientRect();
+      // Drop at center of current viewport (in canvas coords)
+      const centerWorld = pt({ clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2 });
+      const el = document.createElementNS(NS, 'image');
+      el.setAttribute('x', centerWorld.x - w/2);
+      el.setAttribute('y', centerWorld.y - h/2);
+      el.setAttribute('width', w); el.setAttribute('height', h);
+      el.setAttribute('href', ev.target.result);
+      el.setAttributeNS(XLINK, 'xlink:href', ev.target.result);
+      contentLayer.appendChild(el);
+      makeMovable(el);
+      snapshot(); updateMinimap();
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+  e.target.value = '';
+});
+
+// ============ DRAG & DROP IMAGE ============
+['dragover','dragenter'].forEach(ev => wbCanvas.addEventListener(ev, e => { e.preventDefault(); wbCanvas.style.background = '#ede9fe'; }));
+['dragleave','drop'].forEach(ev => wbCanvas.addEventListener(ev, e => { e.preventDefault(); wbCanvas.style.background = ''; }));
+wbCanvas.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if(!f || !f.type.startsWith('image/')) return;
+  $('#wb-img-input').files = e.dataTransfer.files;
+  $('#wb-img-input').dispatchEvent(new Event('change'));
+});
+
+// ============ ZOOM HUD BUTTONS ============
+$('#zoom-in').addEventListener('click', () => {
+  const r = svg.getBoundingClientRect();
+  zoomAt(r.left + r.width/2, r.top + r.height/2, 1.2);
+});
+$('#zoom-out').addEventListener('click', () => {
+  const r = svg.getBoundingClientRect();
+  zoomAt(r.left + r.width/2, r.top + r.height/2, 1/1.2);
+});
+$('#zoom-100').addEventListener('click', () => {
+  const r = svg.getBoundingClientRect();
+  const cx = view.x + (r.width / view.zoom) / 2;
+  const cy = view.y + (r.height / view.zoom) / 2;
+  view.zoom = 1;
+  view.x = cx - r.width/2;
+  view.y = cy - r.height/2;
+  applyViewBox();
+});
+$('#zoom-fit').addEventListener('click', fitContent);
+
+function fitContent(){
+  // Compute bbox of all content
+  const items = [...contentLayer.children];
+  if(!items.length){
+    // No content — reset to origin
+    const r = svg.getBoundingClientRect();
+    view.zoom = 1;
+    view.x = -r.width/2;
+    view.y = -r.height/2;
+    applyViewBox();
+    return;
+  }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for(const el of items){
+    try {
+      const b = el.getBBox();
+      // Apply transforms if any
+      const trans = el.getAttribute('transform') || '';
+      const m = trans.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+      const tx = m ? +m[1] : 0;
+      const ty = m ? +m[2] : 0;
+      minX = Math.min(minX, b.x + tx);
+      minY = Math.min(minY, b.y + ty);
+      maxX = Math.max(maxX, b.x + b.width + tx);
+      maxY = Math.max(maxY, b.y + b.height + ty);
+    } catch(e){}
+  }
+  if(!isFinite(minX)) return;
+  const w = maxX - minX, h = maxY - minY;
+  const r = svg.getBoundingClientRect();
+  const padding = 80;
+  view.zoom = Math.min((r.width - padding) / w, (r.height - padding) / h, 4);
+  view.x = minX - (r.width / view.zoom - w) / 2;
+  view.y = minY - (r.height / view.zoom - h) / 2;
+  applyViewBox();
+}
+
+// ============ MINIMAP ============
+let miniRafQueued = false;
+function updateMinimap(){
+  if(miniRafQueued) return;
+  miniRafQueued = true;
+  requestAnimationFrame(drawMinimap);
+}
+function drawMinimap(){
+  miniRafQueued = false;
+  const canvas = $('#wb-mini-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#fafaff';
+  ctx.fillRect(0, 0, W, H);
+
+  // Compute world bbox of content + current viewport
+  const r = svg.getBoundingClientRect();
+  const viewLeft = view.x;
+  const viewTop  = view.y;
+  const viewW = r.width / view.zoom;
+  const viewH = r.height / view.zoom;
+
+  let minX = viewLeft, minY = viewTop;
+  let maxX = viewLeft + viewW, maxY = viewTop + viewH;
+  for(const el of contentLayer.children){
+    try {
+      const b = el.getBBox();
+      const trans = el.getAttribute('transform') || '';
+      const m = trans.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+      const tx = m ? +m[1] : 0;
+      const ty = m ? +m[2] : 0;
+      minX = Math.min(minX, b.x + tx);
+      minY = Math.min(minY, b.y + ty);
+      maxX = Math.max(maxX, b.x + b.width + tx);
+      maxY = Math.max(maxY, b.y + b.height + ty);
+    } catch(e){}
+  }
+
+  // Add some padding
+  const pad = Math.max((maxX - minX), (maxY - minY)) * 0.08;
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const worldW = maxX - minX, worldH = maxY - minY;
+  if(worldW <= 0 || worldH <= 0) return;
+  const scale = Math.min(W / worldW, H / worldH);
+  // Draw each shape as a simple rect in minimap coords
+  for(const el of contentLayer.children){
+    try {
+      const b = el.getBBox();
+      const trans = el.getAttribute('transform') || '';
+      const m = trans.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+      const tx = m ? +m[1] : 0;
+      const ty = m ? +m[2] : 0;
+      const x = ((b.x + tx) - minX) * scale;
+      const y = ((b.y + ty) - minY) * scale;
+      const w = b.width * scale;
+      const h = b.height * scale;
+      // Get fill or stroke color
+      const fill = el.getAttribute('fill') || (el.querySelector && el.querySelector('[fill]')?.getAttribute('fill')) || '#1a1a2e';
+      ctx.fillStyle = fill === 'none' ? (el.getAttribute('stroke') || '#1a1a2e') : fill;
+      ctx.fillRect(x, y, Math.max(1, w), Math.max(1, h));
+    } catch(e){}
+  }
+
+  // Viewport indicator
+  const vp = $('#wb-mini-vp');
+  const vpX = (viewLeft - minX) * scale;
+  const vpY = (viewTop  - minY) * scale;
+  const vpW = viewW * scale;
+  const vpH = viewH * scale;
+  vp.style.left = (vpX / W * 100) + '%';
+  vp.style.top  = (vpY / H * 100) + '%';
+  vp.style.width  = (vpW / W * 100) + '%';
+  vp.style.height = (vpH / H * 100) + '%';
+}
+
+// Click the minimap to recenter
+$('#wb-minimap').addEventListener('mousedown', e => {
+  const mm = e.currentTarget;
+  const r = mm.getBoundingClientRect();
+  // Compute world coords from minimap click — recompute the same scale we used
+  const items = [...contentLayer.children];
+  let minX = view.x, minY = view.y;
+  let maxX = view.x + (svg.getBoundingClientRect().width / view.zoom);
+  let maxY = view.y + (svg.getBoundingClientRect().height / view.zoom);
+  for(const el of items){
+    try {
+      const b = el.getBBox();
+      const trans = el.getAttribute('transform') || '';
+      const m = trans.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+      const tx = m ? +m[1] : 0, ty = m ? +m[2] : 0;
+      minX = Math.min(minX, b.x + tx);
+      minY = Math.min(minY, b.y + ty);
+      maxX = Math.max(maxX, b.x + b.width + tx);
+      maxY = Math.max(maxY, b.y + b.height + ty);
+    } catch(e){}
+  }
+  const pad = Math.max((maxX - minX), (maxY - minY)) * 0.08;
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const worldX = minX + (e.clientX - r.left) / r.width * (maxX - minX);
+  const worldY = minY + (e.clientY - r.top)  / r.height * (maxY - minY);
+  const svgR = svg.getBoundingClientRect();
+  view.x = worldX - (svgR.width / view.zoom) / 2;
+  view.y = worldY - (svgR.height / view.zoom) / 2;
+  applyViewBox();
+});
+
+// ============ BG GRID TOGGLE ============
+$('#wb-bg-toggle').addEventListener('click', () => {
+  if(bgStyle === 'dots'){ bgStyle = 'lines'; bgRect.setAttribute('fill', 'url(#grid-lines)'); }
+  else if(bgStyle === 'lines'){ bgStyle = 'none'; bgRect.setAttribute('fill', '#fafaff'); }
+  else { bgStyle = 'dots'; bgRect.setAttribute('fill', 'url(#grid-dots)'); }
+});
+
+// ============ FIT / HOME ============
+$('#wb-fit').addEventListener('click', fitContent);
+$('#wb-home').addEventListener('click', () => {
+  const r = svg.getBoundingClientRect();
+  view.zoom = 1;
+  view.x = -r.width/2;
+  view.y = -r.height/2;
+  applyViewBox();
+});
+
+// ============ TOP BAR ============
+$('#wb-undo').addEventListener('click', undo);
+$('#wb-redo').addEventListener('click', redo);
+$('#wb-clear').addEventListener('click', () => {
+  if(contentLayer.children.length && !confirm('Clear the whiteboard?')) return;
+  contentLayer.innerHTML = '';
+  snapshot(); updateMinimap();
+});
+
+$('#wb-export').addEventListener('click', () => {
+  // Find content bounding box; export that region
+  const items = [...contentLayer.children];
+  if(!items.length){ alert('Nothing to export.'); return; }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for(const el of items){
+    try {
+      const b = el.getBBox();
+      const trans = el.getAttribute('transform') || '';
+      const m = trans.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+      const tx = m ? +m[1] : 0, ty = m ? +m[2] : 0;
+      minX = Math.min(minX, b.x + tx);
+      minY = Math.min(minY, b.y + ty);
+      maxX = Math.max(maxX, b.x + b.width + tx);
+      maxY = Math.max(maxY, b.y + b.height + ty);
+    } catch(e){}
+  }
+  const padding = 40;
+  minX -= padding; minY -= padding; maxX += padding; maxY += padding;
+  const w = maxX - minX, h = maxY - minY;
+  // Build a standalone SVG with background + content
+  const innerXml = contentLayer.innerHTML;
+  const bgFill = bgStyle === 'none' ? '#fafaff' : `url(#exp-grid)`;
+  const pattern = bgStyle === 'lines'
+    ? `<pattern id="exp-grid" patternUnits="userSpaceOnUse" width="40" height="40"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e2e8f0" stroke-width="1"/></pattern>`
+    : `<pattern id="exp-grid" patternUnits="userSpaceOnUse" width="40" height="40"><circle cx="2" cy="2" r="1.2" fill="#cbd5e1"/></pattern>`;
+  const full = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${minX} ${minY} ${w} ${h}"><defs>${pattern}</defs><rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="${bgFill}"/>${innerXml}</svg>`;
+  const blob = new Blob([full], {type: 'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w); c.height = Math.ceil(h);
+    c.getContext('2d').drawImage(img, 0, 0);
+    c.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'whiteboard.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
+    }, 'image/png');
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => alert('Export failed — please try again.');
+  img.src = url;
+});
+
+// ============ KEYBOARD ============
+window.addEventListener('keydown', e => {
+  if(['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  if(e.target.isContentEditable) return;
+
+  // Tool shortcuts
+  if(e.key === 'v' || e.key === 'V'){ setTool('select'); }
+  else if(e.key === 'h' || e.key === 'H'){ setTool('hand'); }
+  else if(e.key === 'p' || e.key === 'P'){ setTool('pen'); }
+  else if(e.key === 'r' || e.key === 'R'){ setTool('rect'); }
+  else if(e.key === 'o' || e.key === 'O'){ setTool('circle'); }
+  else if(e.key === 'a' || e.key === 'A'){ setTool('arrow'); }
+  else if(e.key === 't' || e.key === 'T'){ setTool('text'); }
+  else if(e.key === 'n' || e.key === 'N'){ setTool('sticky'); }
+  else if(e.key === 'i' || e.key === 'I'){ setTool('image'); }
+  else if(e.key === 'e' || e.key === 'E'){ setTool('eraser'); }
+  else if(e.key === 'f' || e.key === 'F'){ fitContent(); e.preventDefault(); }
+
+  // Ctrl shortcuts
+  if((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey){ undo(); e.preventDefault(); }
+  if((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))){ redo(); e.preventDefault(); }
+  if((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=')){ const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width/2, r.top + r.height/2, 1.2); e.preventDefault(); }
+  if((e.ctrlKey || e.metaKey) && e.key === '-'){ const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width/2, r.top + r.height/2, 1/1.2); e.preventDefault(); }
+  if((e.ctrlKey || e.metaKey) && e.key === '0'){ $('#zoom-100').click(); e.preventDefault(); }
+
+  // Space toggles temporary hand tool
+  if(e.code === 'Space' && !spaceHeld){
+    spaceHeld = true;
+    svg.className.baseVal = 'wb-svg tool-hand';
+    $('#wb-space-hint').classList.add('show');
+    e.preventDefault();
+  }
+});
+window.addEventListener('keyup', e => {
+  if(e.code === 'Space'){
+    spaceHeld = false;
+    svg.className.baseVal = 'wb-svg tool-' + tool;
+    $('#wb-space-hint').classList.remove('show');
+  }
+});
+
+// ============ INIT ============
+function init(){
+  const r = svg.getBoundingClientRect();
+  view.x = -r.width/2;
+  view.y = -r.height/2;
+  applyViewBox();
+  snapshot();
+  // Show the pan hint briefly on first load
+  $('#wb-space-hint').classList.add('show');
+  setTimeout(() => $('#wb-space-hint').classList.remove('show'), 3500);
+}
+init();
+window.addEventListener('resize', applyViewBox);
+
+// ============ AUTOSAVE / RESTORE ============
+if(window.Brody && window.Brody.autosave){
+  Brody.autosave({
+    editor: 'whiteboard',
+    getState: () => ({
+      content: contentLayer.innerHTML,
+      view: { x: view.x, y: view.y, zoom: view.zoom },
+      bgStyle
+    }),
+    onRestore: (saved) => {
+      if(!saved || !saved.state) return;
+      const s = saved.state;
+      if(s.content){
+        contentLayer.innerHTML = s.content;
+        [...contentLayer.children].forEach(makeMovable);
+      }
+      if(s.view){
+        view.x = s.view.x ?? view.x;
+        view.y = s.view.y ?? view.y;
+        view.zoom = s.view.zoom ?? view.zoom;
+        applyViewBox();
+      }
+      if(s.bgStyle){
+        bgStyle = s.bgStyle;
+        if(bgStyle === 'lines') bgRect.setAttribute('fill', 'url(#grid-lines)');
+        else if(bgStyle === 'none') bgRect.setAttribute('fill', '#fafaff');
+        else bgRect.setAttribute('fill', 'url(#grid-dots)');
+      }
+      if(saved.title){
+        const ti = document.querySelector('.doc-title');
+        if(ti) ti.value = saved.title;
+      }
+      snapshot();
+      updateMinimap();
+    },
+    getTitle: () => document.querySelector('.doc-title')?.value || 'My whiteboard'
+  });
+}
+
+})();
+</script>
+</body>
+</html>

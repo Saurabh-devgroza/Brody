@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Resume Builder</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.rs-shell{display:grid;grid-template-columns:300px 1fr 320px;height:calc(100vh - 54px)}
+.rs-side{background:#191929;padding:0;overflow-y:auto;display:flex;flex-direction:column}
+.rs-side.left{border-right:1px solid var(--line)}
+.rs-side.right{border-left:1px solid var(--line)}
+.rs-stage{background:#0b0b17;padding:30px 30px 60px;overflow:auto;display:flex;justify-content:center;align-items:flex-start}
+.rs-paper{width:8.5in;min-height:11in;background:#fff;color:#1a1a2e;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden;font-family:'Inter',sans-serif}
+.rs-section-tabs{display:flex;border-bottom:1px solid var(--line);background:#22223a;flex-shrink:0}
+.rs-section-tabs button{flex:1;padding:12px 8px;background:transparent;color:var(--muted);border:none;font-weight:600;font-size:13px;cursor:pointer;border-bottom:2px solid transparent}
+.rs-section-tabs button.active{color:#fff;border-bottom-color:var(--brand);background:linear-gradient(180deg,transparent,rgba(124,58,237,.1))}
+.rs-tab-body{flex:1;overflow-y:auto;padding:16px}
+.rs-tab-body::-webkit-scrollbar{width:8px}
+.rs-tab-body::-webkit-scrollbar-thumb{background:#3a3a5a;border-radius:4px}
+.rs-template-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rs-tpl{aspect-ratio:8.5/11;background:#fff;border-radius:6px;cursor:pointer;border:3px solid transparent;overflow:hidden;position:relative;font-size:6px;color:#1a1a2e}
+.rs-tpl:hover{transform:scale(1.03)}
+.rs-tpl.active{border-color:var(--brand);box-shadow:0 0 0 2px rgba(124,58,237,.4)}
+.rs-tpl .tpl-label{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.8);color:#fff;padding:4px 6px;font-size:11px;font-weight:700;text-align:center}
+.field-row{margin-bottom:10px}
+.field-row label{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:4px}
+.field-row input, .field-row textarea{width:100%;background:#22223a;border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:#fff;font:inherit}
+.field-row textarea{min-height:60px;resize:vertical}
+.entry-card{background:#22223a;border-radius:8px;padding:12px;margin-bottom:8px;position:relative}
+.entry-card .del{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#ef4444;color:#fff;display:grid;place-items:center;cursor:pointer;border:none;font-size:11px}
+.add-btn{width:100%;padding:10px;background:#22223a;color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;border:1px dashed var(--line)}
+.add-btn:hover{background:#2c2c46;border-color:var(--brand)}
+.color-grid-sm{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.color-sw{aspect-ratio:1;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:transform .1s}
+.color-sw:hover{transform:scale(1.12)}
+.color-sw.active{border-color:#fff;box-shadow:0 0 0 2px var(--brand)}
+.font-pick{padding:8px 10px;background:#22223a;border-radius:6px;cursor:pointer;margin-bottom:6px;font-size:14px;border:1px solid var(--line)}
+.font-pick:hover, .font-pick.active{border-color:var(--brand);background:#2c2c46}
+
+/* ─── Resume paper templates ─── */
+/* Template: Classic */
+.tpl-classic{padding:0.7in 0.85in;font-family:'Georgia',serif}
+.tpl-classic .name{font-size:38pt;font-weight:700;letter-spacing:-0.5pt;color:var(--accent-color,#1a1a2e);text-align:center}
+.tpl-classic .title{font-size:13pt;letter-spacing:6pt;color:#475569;text-align:center;margin-top:4pt;text-transform:uppercase}
+.tpl-classic .contact{text-align:center;font-size:10pt;margin-top:10pt;color:#475569}
+.tpl-classic .contact span{margin:0 8pt}
+.tpl-classic .section{margin-top:18pt}
+.tpl-classic .section h2{font-size:13pt;letter-spacing:4pt;text-transform:uppercase;border-bottom:1.5pt solid var(--accent-color,#1a1a2e);padding-bottom:4pt;margin-bottom:10pt}
+.tpl-classic .entry{margin-bottom:11pt}
+.tpl-classic .entry .top{display:flex;justify-content:space-between;font-weight:700;font-size:11pt}
+.tpl-classic .entry .sub{font-style:italic;color:#475569;font-size:10pt;margin-bottom:4pt}
+.tpl-classic .entry p{font-size:10pt;line-height:1.4}
+.tpl-classic .skills{display:flex;flex-wrap:wrap;gap:5pt 10pt;font-size:10pt}
+
+/* Template: Modern (sidebar) */
+.tpl-modern{display:grid;grid-template-columns:2.6in 1fr;min-height:11in;font-family:'Inter',sans-serif}
+.tpl-modern .side{background:var(--accent-color,#1a1a2e);color:#fff;padding:0.5in 0.4in}
+.tpl-modern .main{padding:0.6in 0.5in}
+.tpl-modern .name{font-size:24pt;font-weight:800;letter-spacing:-0.3pt;line-height:1.05;margin-bottom:4pt}
+.tpl-modern .title{font-size:11pt;opacity:.85;margin-bottom:18pt}
+.tpl-modern .side h2{font-size:10pt;text-transform:uppercase;letter-spacing:2pt;opacity:.7;margin:18pt 0 8pt;border-bottom:1pt solid rgba(255,255,255,.2);padding-bottom:4pt}
+.tpl-modern .side .item{font-size:10pt;margin-bottom:5pt}
+.tpl-modern .side .skill-bar{height:5pt;background:rgba(255,255,255,.18);border-radius:3pt;margin-top:3pt;overflow:hidden}
+.tpl-modern .side .skill-bar > div{height:100%;background:#fff;border-radius:3pt}
+.tpl-modern .main h2{font-size:13pt;font-weight:800;text-transform:uppercase;letter-spacing:1.5pt;color:var(--accent-color,#1a1a2e);margin-bottom:10pt;margin-top:0}
+.tpl-modern .main .section{margin-bottom:18pt}
+.tpl-modern .main .entry{margin-bottom:10pt}
+.tpl-modern .main .entry .top{display:flex;justify-content:space-between;font-weight:700;font-size:11pt}
+.tpl-modern .main .entry .sub{font-size:10pt;color:#475569;margin-bottom:3pt}
+.tpl-modern .main .entry p{font-size:10pt;line-height:1.45}
+
+/* Template: Creative (gradient header) */
+.tpl-creative{font-family:'Poppins','Inter',sans-serif}
+.tpl-creative .header{background:linear-gradient(135deg,var(--accent-color,#7c3aed),var(--accent-color-2,#ec4899));color:#fff;padding:0.55in 0.7in}
+.tpl-creative .header .name{font-size:34pt;font-weight:900;letter-spacing:-1pt;line-height:1}
+.tpl-creative .header .title{font-size:13pt;font-weight:300;margin-top:4pt;opacity:.9}
+.tpl-creative .header .contact{margin-top:14pt;display:flex;flex-wrap:wrap;gap:14pt;font-size:10pt;opacity:.9}
+.tpl-creative .body{padding:0.5in 0.7in;display:grid;grid-template-columns:1.7fr 1fr;gap:0.4in}
+.tpl-creative h2{font-size:13pt;font-weight:800;color:var(--accent-color,#7c3aed);margin-bottom:8pt;text-transform:uppercase;letter-spacing:1pt}
+.tpl-creative .section{margin-bottom:16pt}
+.tpl-creative .entry{margin-bottom:10pt}
+.tpl-creative .entry .top{font-weight:700;font-size:11pt}
+.tpl-creative .entry .sub{font-size:10pt;color:#475569;margin-bottom:3pt}
+.tpl-creative .entry p{font-size:10pt;line-height:1.45}
+.tpl-creative .skills .chip{display:inline-block;background:#f3f3ff;color:var(--accent-color,#7c3aed);padding:3pt 9pt;border-radius:20pt;font-size:9.5pt;font-weight:600;margin:2pt 3pt 2pt 0}
+
+/* Template: Minimal */
+.tpl-minimal{padding:0.7in 0.85in;font-family:'Inter',sans-serif;color:#1a1a2e}
+.tpl-minimal .name{font-size:28pt;font-weight:300;letter-spacing:-0.4pt}
+.tpl-minimal .title{font-size:11pt;color:#64748b;margin-bottom:14pt}
+.tpl-minimal .contact{font-size:9.5pt;color:#475569;border-top:0.5pt solid #cbd5e1;border-bottom:0.5pt solid #cbd5e1;padding:8pt 0;margin-bottom:18pt;display:flex;gap:18pt;flex-wrap:wrap}
+.tpl-minimal h2{font-size:11pt;letter-spacing:3pt;font-weight:700;text-transform:uppercase;color:var(--accent-color,#1a1a2e);margin-bottom:8pt;margin-top:18pt}
+.tpl-minimal .entry{margin-bottom:10pt}
+.tpl-minimal .entry .top{display:flex;justify-content:space-between;font-weight:600;font-size:11pt}
+.tpl-minimal .entry .sub{font-size:10pt;color:#64748b;margin-bottom:3pt}
+.tpl-minimal .entry p{font-size:10pt;line-height:1.5;color:#334155}
+
+/* Template: Bold */
+.tpl-bold{font-family:'Inter',sans-serif;color:#fff;background:#0f172a;min-height:11in}
+.tpl-bold .strip{height:0.6in;background:var(--accent-color,#facc15)}
+.tpl-bold .header{padding:0.4in 0.7in;display:flex;justify-content:space-between;align-items:flex-end}
+.tpl-bold .header .name{font-size:42pt;font-weight:900;letter-spacing:-1.5pt;line-height:1;font-family:Impact,sans-serif;color:var(--accent-color,#facc15)}
+.tpl-bold .header .title{font-size:12pt;font-weight:400;opacity:.85;text-transform:uppercase;letter-spacing:2pt}
+.tpl-bold .contact{padding:0 0.7in;display:flex;gap:18pt;flex-wrap:wrap;font-size:10pt;opacity:.7;margin-bottom:18pt}
+.tpl-bold .body{padding:0 0.7in 0.6in;display:grid;grid-template-columns:1.6fr 1fr;gap:0.4in}
+.tpl-bold h2{font-size:13pt;font-weight:900;letter-spacing:2pt;text-transform:uppercase;color:var(--accent-color,#facc15);margin-bottom:10pt;border-bottom:2pt solid var(--accent-color,#facc15);padding-bottom:4pt}
+.tpl-bold .section{margin-bottom:16pt}
+.tpl-bold .entry{margin-bottom:10pt}
+.tpl-bold .entry .top{font-weight:700;font-size:11pt;color:#fff}
+.tpl-bold .entry .sub{font-size:10pt;color:#94a3b8;margin-bottom:3pt}
+.tpl-bold .entry p{font-size:10pt;line-height:1.4;color:#cbd5e1}
+.tpl-bold .skills .chip{display:inline-block;background:rgba(250,204,21,.15);color:var(--accent-color,#facc15);padding:3pt 9pt;border-radius:4pt;font-size:9.5pt;font-weight:600;margin:2pt 3pt 2pt 0;border:1pt solid rgba(250,204,21,.3)}
+
+/* Template: Photo (circular portrait, sidebar with photo at top) */
+.tpl-photo{display:grid;grid-template-columns:2.6in 1fr;min-height:11in;font-family:'Inter',sans-serif}
+.tpl-photo .side{background:linear-gradient(180deg,var(--accent-color,#7c3aed),#1a1a2e);color:#fff;padding:0.5in 0.4in;display:flex;flex-direction:column;align-items:center}
+.tpl-photo .photo-wrap{width:2in;height:2in;border-radius:50%;background:#fff center/cover no-repeat;border:4pt solid rgba(255,255,255,.95);box-shadow:0 6pt 20pt rgba(0,0,0,.25);margin-bottom:12pt;display:grid;place-items:center;font-size:42pt;color:var(--accent-color,#7c3aed);font-weight:800;flex-shrink:0;overflow:hidden}
+.tpl-photo .name{font-size:22pt;font-weight:800;letter-spacing:-0.2pt;line-height:1.05;text-align:center;margin-bottom:4pt}
+.tpl-photo .title{font-size:10.5pt;opacity:.85;margin-bottom:14pt;text-align:center;letter-spacing:1.5pt;text-transform:uppercase}
+.tpl-photo .side h2{font-size:10pt;text-transform:uppercase;letter-spacing:2pt;opacity:.7;margin:14pt 0 8pt;border-bottom:1pt solid rgba(255,255,255,.2);padding-bottom:4pt;width:100%}
+.tpl-photo .side .item{font-size:10pt;margin-bottom:5pt;width:100%}
+.tpl-photo .side .skill-bar{height:5pt;background:rgba(255,255,255,.18);border-radius:3pt;margin-top:3pt;overflow:hidden}
+.tpl-photo .side .skill-bar > div{height:100%;background:#fff;border-radius:3pt}
+.tpl-photo .main{padding:0.6in 0.5in}
+.tpl-photo .main h2{font-size:13pt;font-weight:800;text-transform:uppercase;letter-spacing:1.5pt;color:var(--accent-color,#7c3aed);margin-bottom:10pt;margin-top:0;padding-bottom:4pt;border-bottom:2pt solid var(--accent-color,#7c3aed);display:inline-block}
+.tpl-photo .main .section{margin-bottom:18pt}
+.tpl-photo .main .entry{margin-bottom:10pt}
+.tpl-photo .main .entry .top{display:flex;justify-content:space-between;font-weight:700;font-size:11pt}
+.tpl-photo .main .entry .sub{font-size:10pt;color:#475569;margin-bottom:3pt;font-style:italic}
+.tpl-photo .main .entry p{font-size:10pt;line-height:1.45;color:#334155}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Resume Builder</span>
+  <input class="doc-title" value="My resume" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="rs-preview">👁 Preview</button>
+  <button class="top-btn primary" id="rs-download">⬇ Download PDF</button>
+</div>
+
+<div class="rs-shell">
+  <aside class="rs-side left">
+    <div class="rs-section-tabs">
+      <button class="active" data-tab="content">Content</button>
+      <button data-tab="design">Design</button>
+      <button data-tab="templates">Templates</button>
+    </div>
+
+    <div class="rs-tab-body" data-pane="content">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;font-weight:700;letter-spacing:.5px">Personal info</h4>
+      <div class="field-row">
+        <label>Profile photo <span class="muted" style="font-weight:400;text-transform:none">(Photo template)</span></label>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div id="photo-preview" style="width:48px;height:48px;border-radius:50%;background:#22223a center/cover no-repeat;border:1px solid var(--line);flex-shrink:0;display:grid;place-items:center;font-size:20px;color:var(--muted)">👤</div>
+          <label for="f-photo" class="add-btn" style="margin:0;flex:1;text-align:center;padding:8px">📁 Upload photo</label>
+          <input id="f-photo" type="file" accept="image/*" style="display:none">
+          <button id="f-photo-clear" class="add-btn" style="margin:0;flex:0 0 auto;padding:8px 10px;background:#22223a">✕</button>
+        </div>
+      </div>
+      <div class="field-row"><label>Full name</label><input id="f-name" value="Alexandra Reyes"></div>
+      <div class="field-row"><label>Job title</label><input id="f-title" value="Senior Product Designer"></div>
+      <div class="field-row"><label>Email</label><input id="f-email" value="alex.reyes@example.com"></div>
+      <div class="field-row"><label>Phone</label><input id="f-phone" value="+1 (415) 555-0193"></div>
+      <div class="field-row"><label>Location</label><input id="f-location" value="San Francisco, CA"></div>
+      <div class="field-row"><label>Website / LinkedIn</label><input id="f-web" value="linkedin.com/in/alexreyes"></div>
+      <div class="field-row"><label>Professional summary</label>
+        <textarea id="f-summary">Designer with 8+ years building human-centered products at scale. I love turning ambiguous problems into focused, measurable outcomes — and bringing teams along for the ride.</textarea>
+      </div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Experience</h4>
+      <div id="experience-list"></div>
+      <button class="add-btn" id="add-exp">+ Add experience</button>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Education</h4>
+      <div id="education-list"></div>
+      <button class="add-btn" id="add-edu">+ Add education</button>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Skills</h4>
+      <div class="field-row"><textarea id="f-skills">Product Strategy, UX Research, Figma, Design Systems, Prototyping, Workshop Facilitation, A/B Testing, Cross-functional Leadership</textarea></div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Languages</h4>
+      <div class="field-row"><textarea id="f-languages">English (Native), Spanish (Fluent), French (Conversational)</textarea></div>
+    </div>
+
+    <div class="rs-tab-body" data-pane="design" style="display:none">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;font-weight:700;letter-spacing:.5px">Accent color</h4>
+      <div class="color-grid-sm" id="color-grid"></div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Heading font</h4>
+      <div id="font-list"></div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Size</h4>
+      <div class="field-row">
+        <label>Base font size <span id="font-size-val" style="color:var(--muted)">11pt</span></label>
+        <input type="range" id="font-size" min="9" max="14" value="11" step="0.5" style="width:100%">
+      </div>
+
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Section spacing</h4>
+      <div class="field-row">
+        <input type="range" id="spacing" min="8" max="24" value="14" style="width:100%">
+      </div>
+    </div>
+
+    <div class="rs-tab-body" data-pane="templates" style="display:none">
+      <p class="muted" style="font-size:12px;margin-bottom:14px">Pick a template — your content stays.</p>
+      <div class="rs-template-grid" id="template-grid"></div>
+    </div>
+  </aside>
+
+  <section class="rs-stage">
+    <div class="rs-paper" id="rs-paper"></div>
+  </section>
+
+  <aside class="rs-side right">
+    <div class="rs-section-tabs">
+      <button class="active" data-tab="hints">Tips</button>
+      <button data-tab="export">Export</button>
+    </div>
+    <div class="rs-tab-body" data-pane="hints">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;font-weight:700;letter-spacing:.5px">Resume best practices</h4>
+      <ul style="font-size:12px;color:var(--muted);line-height:1.6;padding-left:18px">
+        <li>Lead each bullet with an <strong>action verb</strong> — "Led", "Shipped", "Drove".</li>
+        <li>Quantify wins where possible — <strong>"+38% conversion"</strong>, "$1.2M ARR".</li>
+        <li>Keep it to <strong>one page</strong> unless you have 10+ years.</li>
+        <li>Tailor the summary to the <strong>specific role</strong>.</li>
+        <li>Use <strong>consistent date formatting</strong> (e.g. "Mar 2023 – Present").</li>
+        <li>Save as <strong>PDF</strong> — preserves layout across systems.</li>
+      </ul>
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Magic AI</h4>
+      <button class="add-btn" id="ai-rewrite">✨ Rewrite summary professionally</button>
+      <button class="add-btn" id="ai-bullets" style="margin-top:6px">✨ Generate impact bullets</button>
+    </div>
+    <div class="rs-tab-body" data-pane="export" style="display:none">
+      <button class="add-btn" id="export-pdf" style="background:linear-gradient(135deg,var(--brand),var(--brand-2));border:none;color:#fff;padding:14px">⬇ Download PDF</button>
+      <button class="add-btn" id="export-html" style="margin-top:6px">⬇ Download HTML</button>
+      <button class="add-btn" id="export-json" style="margin-top:6px">⬇ Save as Brody file</button>
+      <button class="add-btn" id="import-json" style="margin-top:6px;background:#22223a">📁 Load Brody file</button>
+      <input id="import-input" type="file" accept=".json" style="display:none">
+      <h4 style="font-size:11px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px;font-weight:700;letter-spacing:.5px">Print</h4>
+      <button class="add-btn" id="print-now">🖨 Print resume</button>
+      <p class="muted" style="font-size:11px;margin-top:14px">For best quality, choose "Save as PDF" in your browser's print dialog.</p>
+    </div>
+  </aside>
+</div>
+
+<script src="scripts/auth.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+
+const TEMPLATES = [
+  {id:'photo',    name:'Photo',   accent:'#7c3aed'},
+  {id:'classic',  name:'Classic', accent:'#1a1a2e'},
+  {id:'modern',   name:'Modern',  accent:'#7c3aed'},
+  {id:'creative', name:'Creative',accent:'#7c3aed', accent2:'#ec4899'},
+  {id:'minimal',  name:'Minimal', accent:'#0f172a'},
+  {id:'bold',     name:'Bold',    accent:'#facc15'}
+];
+
+const COLORS = ['#1a1a2e','#7c3aed','#ec4899','#06b6d4','#10b981','#facc15','#ef4444','#f59e0b','#3b82f6','#8b5cf6','#831843','#0f172a'];
+
+const FONTS = [
+  {n:'Inter (Modern)',      heading:'Inter',     body:'Inter'},
+  {n:'Georgia (Classic)',   heading:'Georgia',   body:'Georgia'},
+  {n:'Playfair (Elegant)',  heading:'Playfair Display', body:'Inter'},
+  {n:'Poppins (Friendly)',  heading:'Poppins',   body:'Inter'},
+  {n:'Merriweather (Pro)',  heading:'Merriweather', body:'Georgia'},
+  {n:'Roboto (Clean)',      heading:'Roboto',    body:'Roboto'}
+];
+
+let data = {
+  template: 'photo',
+  photo: '',
+  accent: '#7c3aed',
+  accent2: '#ec4899',
+  font: FONTS[0],
+  baseSize: 11,
+  spacing: 14,
+  name: 'Alexandra Reyes',
+  title: 'Senior Product Designer',
+  email: 'alex.reyes@example.com',
+  phone: '+1 (415) 555-0193',
+  location: 'San Francisco, CA',
+  web: 'linkedin.com/in/alexreyes',
+  summary: 'Designer with 8+ years building human-centered products at scale. I love turning ambiguous problems into focused, measurable outcomes — and bringing teams along for the ride.',
+  experience: [
+    {role:'Senior Product Designer', company:'Brody Inc.', from:'Mar 2022', to:'Present', desc:'Led the redesign of our flagship editor, lifting weekly active users 38%. Established the design-system that now powers 14 product teams.'},
+    {role:'Product Designer',       company:'Northwind Studio', from:'Jun 2019', to:'Feb 2022', desc:'Shipped 6 zero-to-one features for an enterprise SaaS platform. Ran customer-discovery research with 80+ users; reduced onboarding drop-off by 22%.'},
+    {role:'UX Designer',            company:'Aperture Labs', from:'Aug 2016', to:'May 2019', desc:'Designed mobile companion apps for IoT hardware. Earned a UX Awards honorable mention for a tactile gesture system.'}
+  ],
+  education: [
+    {degree:'BFA, Interaction Design', school:'Rhode Island School of Design', from:'2012', to:'2016', desc:'Magna cum laude. Senior thesis: "Designing for trust in financial products".'}
+  ],
+  skills: 'Product Strategy, UX Research, Figma, Design Systems, Prototyping, Workshop Facilitation, A/B Testing, Cross-functional Leadership',
+  languages: 'English (Native), Spanish (Fluent), French (Conversational)'
+};
+
+// ===== Render the resume paper =====
+function escapeHtml(s){return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function escapeMulti(s){ return escapeHtml(s).replace(/\n/g,'<br>'); }
+
+function renderPaper(){
+  const paper = $('#rs-paper');
+  paper.style.setProperty('--accent-color', data.accent);
+  paper.style.setProperty('--accent-color-2', data.accent2);
+  paper.style.fontSize = data.baseSize + 'pt';
+  paper.style.fontFamily = data.font.body + ', sans-serif';
+  paper.className = 'rs-paper tpl-' + data.template;
+  paper.innerHTML = renderTemplate(data.template);
+}
+
+function renderTemplate(tplId){
+  const skills    = data.skills.split(/[,;]\s*/).filter(Boolean);
+  const languages = data.languages.split(/[,;]\s*/).filter(Boolean);
+  const expHtml = data.experience.map(e => `
+    <div class="entry">
+      <div class="top"><span>${escapeHtml(e.role)} · ${escapeHtml(e.company)}</span><span>${escapeHtml(e.from)} – ${escapeHtml(e.to)}</span></div>
+      <div class="sub">${escapeHtml(e.company)}</div>
+      <p>${escapeMulti(e.desc)}</p>
+    </div>`).join('');
+  const eduHtml = data.education.map(e => `
+    <div class="entry">
+      <div class="top"><span>${escapeHtml(e.degree)}</span><span>${escapeHtml(e.from)} – ${escapeHtml(e.to)}</span></div>
+      <div class="sub">${escapeHtml(e.school)}</div>
+      <p>${escapeMulti(e.desc)}</p>
+    </div>`).join('');
+
+  if(tplId === 'photo'){
+    const initial = (data.name || '?').trim().charAt(0).toUpperCase();
+    const photoStyle = data.photo
+      ? `background-image:url(${data.photo});background-size:cover;background-position:center`
+      : '';
+    return `
+      <aside class="side">
+        <div class="photo-wrap" style="${photoStyle}">${data.photo ? '' : escapeHtml(initial)}</div>
+        <div class="name">${escapeHtml(data.name)}</div>
+        <div class="title">${escapeHtml(data.title)}</div>
+
+        <h2>Contact</h2>
+        <div class="item">✉ ${escapeHtml(data.email)}</div>
+        <div class="item">📞 ${escapeHtml(data.phone)}</div>
+        <div class="item">📍 ${escapeHtml(data.location)}</div>
+        <div class="item">🔗 ${escapeHtml(data.web)}</div>
+
+        <h2>Skills</h2>
+        ${skills.map((s,i) => {
+          const pct = 70 + (i*7)%30;
+          return `<div class="item">${escapeHtml(s)}<div class="skill-bar"><div style="width:${pct}%"></div></div></div>`;
+        }).join('')}
+
+        <h2>Languages</h2>
+        ${languages.map(l=>`<div class="item">${escapeHtml(l)}</div>`).join('')}
+      </aside>
+      <main class="main">
+        <div class="section">
+          <h2>Profile</h2>
+          <p style="font-size:10pt;line-height:1.5;color:#334155">${escapeMulti(data.summary)}</p>
+        </div>
+        <div class="section">
+          <h2>Experience</h2>
+          ${expHtml}
+        </div>
+        <div class="section">
+          <h2>Education</h2>
+          ${eduHtml}
+        </div>
+      </main>
+    `;
+  }
+
+  if(tplId === 'classic'){
+    return `
+      <div class="name">${escapeHtml(data.name)}</div>
+      <div class="title">${escapeHtml(data.title)}</div>
+      <div class="contact">
+        <span>✉ ${escapeHtml(data.email)}</span><span>·</span>
+        <span>📞 ${escapeHtml(data.phone)}</span><span>·</span>
+        <span>📍 ${escapeHtml(data.location)}</span><span>·</span>
+        <span>🔗 ${escapeHtml(data.web)}</span>
+      </div>
+      <div class="section">
+        <h2>Summary</h2>
+        <p>${escapeMulti(data.summary)}</p>
+      </div>
+      <div class="section">
+        <h2>Experience</h2>
+        ${expHtml}
+      </div>
+      <div class="section">
+        <h2>Education</h2>
+        ${eduHtml}
+      </div>
+      <div class="section">
+        <h2>Skills</h2>
+        <div class="skills">${skills.map(s=>`<span>• ${escapeHtml(s)}</span>`).join('')}</div>
+      </div>
+      <div class="section">
+        <h2>Languages</h2>
+        <p>${escapeHtml(data.languages)}</p>
+      </div>
+    `;
+  }
+
+  if(tplId === 'modern'){
+    return `
+      <aside class="side">
+        <div class="name">${escapeHtml(data.name)}</div>
+        <div class="title">${escapeHtml(data.title)}</div>
+
+        <h2>Contact</h2>
+        <div class="item">✉ ${escapeHtml(data.email)}</div>
+        <div class="item">📞 ${escapeHtml(data.phone)}</div>
+        <div class="item">📍 ${escapeHtml(data.location)}</div>
+        <div class="item">🔗 ${escapeHtml(data.web)}</div>
+
+        <h2>Skills</h2>
+        ${skills.map((s,i) => {
+          const pct = 70 + (i*7)%30;
+          return `<div class="item">${escapeHtml(s)}<div class="skill-bar"><div style="width:${pct}%"></div></div></div>`;
+        }).join('')}
+
+        <h2>Languages</h2>
+        ${languages.map(l=>`<div class="item">${escapeHtml(l)}</div>`).join('')}
+      </aside>
+      <main class="main">
+        <div class="section">
+          <h2>Profile</h2>
+          <p>${escapeMulti(data.summary)}</p>
+        </div>
+        <div class="section">
+          <h2>Experience</h2>
+          ${expHtml}
+        </div>
+        <div class="section">
+          <h2>Education</h2>
+          ${eduHtml}
+        </div>
+      </main>
+    `;
+  }
+
+  if(tplId === 'creative'){
+    return `
+      <div class="header">
+        <div class="name">${escapeHtml(data.name)}</div>
+        <div class="title">${escapeHtml(data.title)}</div>
+        <div class="contact">
+          <span>✉ ${escapeHtml(data.email)}</span>
+          <span>📞 ${escapeHtml(data.phone)}</span>
+          <span>📍 ${escapeHtml(data.location)}</span>
+          <span>🔗 ${escapeHtml(data.web)}</span>
+        </div>
+      </div>
+      <div class="body">
+        <div>
+          <div class="section">
+            <h2>About</h2>
+            <p>${escapeMulti(data.summary)}</p>
+          </div>
+          <div class="section">
+            <h2>Experience</h2>
+            ${expHtml}
+          </div>
+          <div class="section">
+            <h2>Education</h2>
+            ${eduHtml}
+          </div>
+        </div>
+        <div>
+          <div class="section skills">
+            <h2>Skills</h2>
+            ${skills.map(s=>`<span class="chip">${escapeHtml(s)}</span>`).join('')}
+          </div>
+          <div class="section">
+            <h2>Languages</h2>
+            ${languages.map(l=>`<div style="font-size:10pt;color:#475569;margin-bottom:3pt">${escapeHtml(l)}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if(tplId === 'minimal'){
+    return `
+      <div class="name">${escapeHtml(data.name)}</div>
+      <div class="title">${escapeHtml(data.title)}</div>
+      <div class="contact">
+        <span>${escapeHtml(data.email)}</span>
+        <span>${escapeHtml(data.phone)}</span>
+        <span>${escapeHtml(data.location)}</span>
+        <span>${escapeHtml(data.web)}</span>
+      </div>
+      <h2>Summary</h2>
+      <p style="font-size:10.5pt;line-height:1.5">${escapeMulti(data.summary)}</p>
+      <h2>Experience</h2>
+      ${expHtml}
+      <h2>Education</h2>
+      ${eduHtml}
+      <h2>Skills</h2>
+      <p style="font-size:10pt">${escapeHtml(data.skills)}</p>
+      <h2>Languages</h2>
+      <p style="font-size:10pt">${escapeHtml(data.languages)}</p>
+    `;
+  }
+
+  if(tplId === 'bold'){
+    return `
+      <div class="strip"></div>
+      <div class="header">
+        <div>
+          <div class="name">${escapeHtml(data.name.toUpperCase())}</div>
+          <div class="title">${escapeHtml(data.title)}</div>
+        </div>
+      </div>
+      <div class="contact">
+        <span>${escapeHtml(data.email)}</span>
+        <span>${escapeHtml(data.phone)}</span>
+        <span>${escapeHtml(data.location)}</span>
+        <span>${escapeHtml(data.web)}</span>
+      </div>
+      <div class="body">
+        <div>
+          <div class="section">
+            <h2>Profile</h2>
+            <p>${escapeMulti(data.summary)}</p>
+          </div>
+          <div class="section">
+            <h2>Experience</h2>
+            ${expHtml}
+          </div>
+          <div class="section">
+            <h2>Education</h2>
+            ${eduHtml}
+          </div>
+        </div>
+        <div>
+          <div class="section skills">
+            <h2>Skills</h2>
+            ${skills.map(s=>`<span class="chip">${escapeHtml(s)}</span>`).join('')}
+          </div>
+          <div class="section">
+            <h2>Languages</h2>
+            ${languages.map(l=>`<div style="font-size:10pt;color:#94a3b8;margin-bottom:3pt">${escapeHtml(l)}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+// ===== Render template/color/font/experience inputs =====
+function renderTemplateGrid(){
+  const grid = $('#template-grid');
+  grid.innerHTML = '';
+  TEMPLATES.forEach(t => {
+    const tile = document.createElement('div');
+    tile.className = 'rs-tpl' + (t.id === data.template ? ' active' : '');
+    tile.innerHTML = buildTemplatePreview(t.id);
+    tile.innerHTML += `<div class="tpl-label">${t.name}</div>`;
+    tile.addEventListener('click', () => {
+      data.template = t.id;
+      if(t.accent)  data.accent = t.accent;
+      if(t.accent2) data.accent2 = t.accent2;
+      renderPaper();
+      renderTemplateGrid();
+      renderColorGrid();
+    });
+    grid.appendChild(tile);
+  });
+}
+function buildTemplatePreview(id){
+  // Tiny abstract preview of each template's layout
+  const a = data.accent, a2 = data.accent2 || data.accent;
+  if(id==='photo'){
+    const photoBg = data.photo
+      ? `background:url(${data.photo}) center/cover;`
+      : `background:#fff;display:grid;place-items:center;font-size:8px;color:${a};font-weight:800`;
+    return `<div style="display:flex;height:100%"><div style="width:38%;background:linear-gradient(180deg,${a},#1a1a2e);padding:8px 6px;display:flex;flex-direction:column;align-items:center"><div style="width:30px;height:30px;border-radius:50%;border:1.5px solid #fff;margin-bottom:6px;${photoBg}">${data.photo?'':'👤'}</div><div style="font-size:6px;color:#fff;font-weight:700;text-align:center;margin-bottom:2px">ALEXANDRA</div><div style="font-size:4px;color:rgba(255,255,255,.7);text-align:center;margin-bottom:6px">DESIGNER</div><div style="height:2px;background:rgba(255,255,255,.4);margin-bottom:2px;width:90%"></div><div style="height:2px;background:rgba(255,255,255,.4);margin-bottom:2px;width:70%"></div><div style="height:2px;background:rgba(255,255,255,.4);width:80%"></div></div><div style="flex:1;padding:8px 7px"><div style="height:3px;width:50%;background:${a};margin-bottom:4px"></div><div style="height:2px;background:#e2e8f0;margin-bottom:2px"></div><div style="height:2px;width:80%;background:#e2e8f0;margin-bottom:6px"></div><div style="height:3px;width:40%;background:${a};margin-bottom:3px"></div><div style="height:2px;background:#e2e8f0"></div></div></div>`;
+  }
+  if(id==='classic') return `<div style="padding:14px 16px;color:#1a1a2e"><div style="font-size:10px;font-weight:700;text-align:center">ALEXANDRA REYES</div><div style="height:1px;background:${a};margin:6px 0"></div><div style="height:5px;background:#e2e8f0;margin-bottom:3px"></div><div style="height:5px;width:80%;background:#e2e8f0;margin-bottom:8px"></div><div style="height:3px;width:40%;background:${a};margin-bottom:5px"></div><div style="height:4px;background:#e2e8f0;margin-bottom:2px"></div><div style="height:4px;width:70%;background:#e2e8f0"></div></div>`;
+  if(id==='modern') return `<div style="display:flex;height:100%"><div style="width:38%;background:${a};padding:10px 8px"><div style="height:8px;background:#fff;margin-bottom:4px"></div><div style="height:3px;width:60%;background:rgba(255,255,255,.6);margin-bottom:10px"></div><div style="height:4px;background:rgba(255,255,255,.4);margin-bottom:3px"></div><div style="height:4px;background:rgba(255,255,255,.4);margin-bottom:3px"></div><div style="height:4px;width:70%;background:rgba(255,255,255,.4)"></div></div><div style="flex:1;padding:10px 8px"><div style="height:4px;width:60%;background:${a};margin-bottom:8px"></div><div style="height:4px;background:#e2e8f0;margin-bottom:2px"></div><div style="height:4px;width:80%;background:#e2e8f0;margin-bottom:8px"></div><div style="height:4px;width:50%;background:${a};margin-bottom:5px"></div><div style="height:3px;background:#e2e8f0"></div></div></div>`;
+  if(id==='creative') return `<div style="height:100%"><div style="height:32%;background:linear-gradient(135deg,${a},${a2});padding:8px 10px;color:#fff"><div style="font-size:9px;font-weight:800">ALEXANDRA</div><div style="font-size:6px;opacity:.85">Senior Designer</div></div><div style="padding:8px 10px"><div style="height:4px;width:30%;background:${a};margin-bottom:4px"></div><div style="height:3px;background:#e2e8f0;margin-bottom:2px"></div><div style="height:3px;width:80%;background:#e2e8f0;margin-bottom:6px"></div><div style="display:flex;gap:3px"><div style="height:6px;width:25%;background:#f3f3ff;border-radius:8px"></div><div style="height:6px;width:20%;background:#f3f3ff;border-radius:8px"></div></div></div></div>`;
+  if(id==='minimal') return `<div style="padding:14px 16px"><div style="font-size:11px;font-weight:300">Alexandra Reyes</div><div style="font-size:7px;color:#64748b;margin-bottom:8px">Senior Designer</div><div style="border-top:0.5px solid #cbd5e1;border-bottom:0.5px solid #cbd5e1;padding:4px 0;font-size:6px;color:#475569;margin-bottom:8px">contact info</div><div style="font-size:8px;font-weight:700;letter-spacing:2px;color:${a};margin-bottom:4px">EXP</div><div style="height:3px;background:#e2e8f0;margin-bottom:2px"></div><div style="height:3px;width:70%;background:#e2e8f0"></div></div>`;
+  if(id==='bold') return `<div style="height:100%;background:#0f172a;color:#fff"><div style="height:8%;background:${a}"></div><div style="padding:8px 10px"><div style="font-size:12px;font-weight:900;color:${a};font-family:Impact">ALEXANDRA</div><div style="font-size:6px;opacity:.7;text-transform:uppercase;margin-bottom:8px">Senior Designer</div><div style="height:3px;background:${a};margin-bottom:3px;width:35%"></div><div style="height:3px;background:#475569;margin-bottom:2px"></div><div style="height:3px;width:75%;background:#475569"></div></div></div>`;
+  return '';
+}
+function renderColorGrid(){
+  const grid = $('#color-grid');
+  grid.innerHTML = '';
+  COLORS.forEach(c => {
+    const sw = document.createElement('div');
+    sw.className = 'color-sw' + (c === data.accent ? ' active' : '');
+    sw.style.background = c;
+    sw.addEventListener('click', () => {
+      data.accent = c;
+      renderColorGrid();
+      renderPaper();
+      renderTemplateGrid();
+    });
+    grid.appendChild(sw);
+  });
+  // Custom color picker
+  const wrap = document.createElement('div');
+  wrap.className = 'color-sw';
+  wrap.style.background = 'linear-gradient(135deg,#7c3aed,#ec4899)';
+  wrap.style.position = 'relative';
+  wrap.style.display = 'grid';
+  wrap.style.placeItems = 'center';
+  wrap.style.color = '#fff';
+  wrap.style.fontSize = '14px';
+  wrap.textContent = '+';
+  wrap.innerHTML += `<input type="color" style="position:absolute;inset:0;opacity:0;cursor:pointer" value="${data.accent}" id="custom-color">`;
+  wrap.querySelector('input').addEventListener('input', e => {
+    data.accent = e.target.value;
+    renderPaper();
+    renderTemplateGrid();
+  });
+  grid.appendChild(wrap);
+}
+function renderFontList(){
+  const wrap = $('#font-list');
+  wrap.innerHTML = '';
+  FONTS.forEach(f => {
+    const el = document.createElement('div');
+    el.className = 'font-pick' + (f.heading === data.font.heading ? ' active' : '');
+    el.style.fontFamily = f.heading + ', sans-serif';
+    el.textContent = f.n;
+    el.addEventListener('click', () => {
+      data.font = f;
+      renderFontList();
+      renderPaper();
+    });
+    wrap.appendChild(el);
+  });
+}
+
+// ===== Dynamic entry editors =====
+function renderExperienceList(){
+  const wrap = $('#experience-list');
+  wrap.innerHTML = '';
+  data.experience.forEach((e,i) => {
+    const card = document.createElement('div');
+    card.className = 'entry-card';
+    card.innerHTML = `
+      <button class="del" data-i="${i}" title="Remove">✕</button>
+      <div class="field-row"><label>Role</label><input class="ex-role" value="${escapeHtml(e.role)}"></div>
+      <div class="field-row"><label>Company</label><input class="ex-co" value="${escapeHtml(e.company)}"></div>
+      <div style="display:flex;gap:8px">
+        <div class="field-row" style="flex:1"><label>From</label><input class="ex-from" value="${escapeHtml(e.from)}"></div>
+        <div class="field-row" style="flex:1"><label>To</label><input class="ex-to" value="${escapeHtml(e.to)}"></div>
+      </div>
+      <div class="field-row"><label>Description</label><textarea class="ex-desc">${escapeHtml(e.desc)}</textarea></div>
+    `;
+    card.querySelector('.ex-role').addEventListener('input', ev => { e.role = ev.target.value; renderPaper(); });
+    card.querySelector('.ex-co').addEventListener('input', ev => { e.company = ev.target.value; renderPaper(); });
+    card.querySelector('.ex-from').addEventListener('input', ev => { e.from = ev.target.value; renderPaper(); });
+    card.querySelector('.ex-to').addEventListener('input', ev => { e.to = ev.target.value; renderPaper(); });
+    card.querySelector('.ex-desc').addEventListener('input', ev => { e.desc = ev.target.value; renderPaper(); });
+    card.querySelector('.del').addEventListener('click', () => {
+      data.experience.splice(i,1);
+      renderExperienceList(); renderPaper();
+    });
+    wrap.appendChild(card);
+  });
+}
+function renderEducationList(){
+  const wrap = $('#education-list');
+  wrap.innerHTML = '';
+  data.education.forEach((e,i) => {
+    const card = document.createElement('div');
+    card.className = 'entry-card';
+    card.innerHTML = `
+      <button class="del" data-i="${i}" title="Remove">✕</button>
+      <div class="field-row"><label>Degree</label><input class="ed-deg" value="${escapeHtml(e.degree)}"></div>
+      <div class="field-row"><label>School</label><input class="ed-sc" value="${escapeHtml(e.school)}"></div>
+      <div style="display:flex;gap:8px">
+        <div class="field-row" style="flex:1"><label>From</label><input class="ed-from" value="${escapeHtml(e.from)}"></div>
+        <div class="field-row" style="flex:1"><label>To</label><input class="ed-to" value="${escapeHtml(e.to)}"></div>
+      </div>
+      <div class="field-row"><label>Details</label><textarea class="ed-desc">${escapeHtml(e.desc)}</textarea></div>
+    `;
+    card.querySelector('.ed-deg').addEventListener('input', ev => { e.degree = ev.target.value; renderPaper(); });
+    card.querySelector('.ed-sc').addEventListener('input', ev => { e.school = ev.target.value; renderPaper(); });
+    card.querySelector('.ed-from').addEventListener('input', ev => { e.from = ev.target.value; renderPaper(); });
+    card.querySelector('.ed-to').addEventListener('input', ev => { e.to = ev.target.value; renderPaper(); });
+    card.querySelector('.ed-desc').addEventListener('input', ev => { e.desc = ev.target.value; renderPaper(); });
+    card.querySelector('.del').addEventListener('click', () => {
+      data.education.splice(i,1);
+      renderEducationList(); renderPaper();
+    });
+    wrap.appendChild(card);
+  });
+}
+
+// ===== Field bindings (personal info) =====
+['name','title','email','phone','location','web','summary','skills','languages'].forEach(k => {
+  const el = document.getElementById('f-'+k);
+  if(el){
+    el.addEventListener('input', () => { data[k] = el.value; renderPaper(); });
+  }
+});
+
+// ===== Photo upload =====
+$('#f-photo').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    data.photo = ev.target.result;
+    $('#photo-preview').style.backgroundImage = `url(${data.photo})`;
+    $('#photo-preview').textContent = '';
+    renderPaper();
+    renderTemplateGrid();
+    // If user just uploaded a photo, helpfully switch them to the Photo template
+    if(data.template !== 'photo'){
+      const switchIt = confirm('Switch to the Photo template to show your portrait?');
+      if(switchIt){ data.template = 'photo'; renderTemplateGrid(); renderPaper(); }
+    }
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+$('#f-photo-clear').addEventListener('click', () => {
+  data.photo = '';
+  $('#photo-preview').style.backgroundImage = '';
+  $('#photo-preview').textContent = '👤';
+  renderPaper();
+  renderTemplateGrid();
+});
+
+$('#add-exp').addEventListener('click', () => {
+  data.experience.push({role:'New Role', company:'Company', from:'2025', to:'Present', desc:'Describe your impact with action verbs and numbers.'});
+  renderExperienceList(); renderPaper();
+});
+$('#add-edu').addEventListener('click', () => {
+  data.education.push({degree:'Degree', school:'School', from:'YYYY', to:'YYYY', desc:''});
+  renderEducationList(); renderPaper();
+});
+
+// ===== Tab switching for both sidebars =====
+$$('.rs-section-tabs').forEach(tabs => {
+  tabs.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabs.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const sibling = tabs.parentElement;
+      sibling.querySelectorAll('.rs-tab-body').forEach(b => b.style.display = b.dataset.pane === btn.dataset.tab ? '' : 'none');
+    });
+  });
+});
+
+// ===== Sliders =====
+$('#font-size').addEventListener('input', e => {
+  data.baseSize = parseFloat(e.target.value);
+  $('#font-size-val').textContent = data.baseSize + 'pt';
+  renderPaper();
+});
+$('#spacing').addEventListener('input', e => {
+  data.spacing = parseInt(e.target.value);
+  renderPaper();
+});
+
+// ===== AI helpers =====
+$('#ai-rewrite').addEventListener('click', () => {
+  const rewrites = [
+    'Designer with a decade of experience translating complex problems into shipped products people love. Track record of measurable impact across consumer and B2B contexts; energised by ambitious teams and high-trust collaboration.',
+    'Product designer focused on outcomes, not deliverables. I partner closely with engineering and research to ship work that moves the metrics — and creates moments of delight along the way.',
+    'A systems thinker and craft-driven designer with a bias for shipping. I bring clarity to fuzzy problems, scale design through robust systems, and mentor the next generation of designers.'
+  ];
+  data.summary = rewrites[Math.floor(Math.random()*rewrites.length)];
+  $('#f-summary').value = data.summary;
+  renderPaper();
+});
+$('#ai-bullets').addEventListener('click', () => {
+  const bullets = [
+    'Drove a 42% lift in trial-to-paid conversion by redesigning the onboarding flow with a research-first approach.',
+    'Established the design-system governance process; cut design QA time by 60% across 8 product teams.',
+    'Led discovery and shipped two zero-to-one features that generated $1.4M ARR within the first 6 months.',
+    'Facilitated 20+ cross-functional workshops, aligning product, engineering, and marketing on a unified Q3 roadmap.'
+  ];
+  if(data.experience[0]){
+    data.experience[0].desc = bullets.join('\n');
+    renderExperienceList();
+    renderPaper();
+  }
+});
+
+// ===== Export =====
+function buildPrintableHTML(){
+  const paper = $('#rs-paper');
+  const styles = [...document.styleSheets].map(s => {
+    try { return [...s.cssRules].map(r => r.cssText).join('\n'); } catch(e){ return ''; }
+  }).join('\n');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(data.name)} – Resume</title>
+    <style>
+      body{margin:0;background:#fff;display:flex;justify-content:center;padding:0;font-family:'${data.font.body}',sans-serif}
+      .rs-paper{width:8.5in;min-height:11in;color:#1a1a2e;font-size:${data.baseSize}pt;--accent-color:${data.accent};--accent-color-2:${data.accent2}}
+      @media print { body{padding:0} .rs-paper{box-shadow:none;width:100%;min-height:auto} @page{ size:Letter; margin:0 } }
+      ${styles}
+    </style></head><body>${paper.outerHTML}</body></html>`;
+}
+function downloadFile(name, content, mime){
+  const blob = new Blob([content], {type: mime});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 100);
+}
+$('#rs-download').addEventListener('click', () => doExportPDF());
+$('#export-pdf').addEventListener('click', () => doExportPDF());
+function doExportPDF(){
+  const html = buildPrintableHTML();
+  const w = window.open('', '_blank');
+  if(!w){ alert('Pop-up blocked. Please allow pop-ups and try again.'); return; }
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => w.print(), 400);
+}
+$('#print-now').addEventListener('click', () => doExportPDF());
+$('#export-html').addEventListener('click', () => downloadFile(data.name + ' – Resume.html', buildPrintableHTML(), 'text/html'));
+$('#export-json').addEventListener('click', () => downloadFile('resume.brody.json', JSON.stringify(data, null, 2), 'application/json'));
+$('#import-json').addEventListener('click', () => $('#import-input').click());
+$('#import-input').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      data = Object.assign(data, JSON.parse(ev.target.result));
+      ['name','title','email','phone','location','web','summary','skills','languages'].forEach(k => {
+        const el = document.getElementById('f-'+k);
+        if(el) el.value = data[k] || '';
+      });
+      renderExperienceList(); renderEducationList(); renderColorGrid(); renderFontList(); renderTemplateGrid(); renderPaper();
+      alert('Resume loaded successfully.');
+    } catch(err){ alert('Could not parse file.'); }
+  };
+  r.readAsText(f);
+});
+$('#rs-preview').addEventListener('click', () => {
+  const w = window.open('', '_blank');
+  w.document.write(buildPrintableHTML());
+  w.document.close();
+});
+
+// ===== Initial render =====
+renderTemplateGrid();
+renderColorGrid();
+renderFontList();
+renderExperienceList();
+renderEducationList();
+renderPaper();
+
+// ===== AUTOSAVE / RESTORE =====
+if(window.Brody && window.Brody.autosave){
+  Brody.autosave({
+    editor: 'resume',
+    getState: () => ({ ...data }),
+    onRestore: (saved) => {
+      if(!saved || !saved.state) return;
+      Object.assign(data, saved.state);
+      // Refresh form fields
+      ['name','title','email','phone','location','web','summary','skills','languages'].forEach(k => {
+        const el = document.getElementById('f-'+k);
+        if(el) el.value = data[k] ?? '';
+      });
+      if(data.photo){
+        $('#photo-preview').style.backgroundImage = `url(${data.photo})`;
+        $('#photo-preview').textContent = '';
+      }
+      renderTemplateGrid();
+      renderColorGrid();
+      renderFontList();
+      renderExperienceList();
+      renderEducationList();
+      renderPaper();
+      if(saved.title){ const t = document.querySelector('.doc-title'); if(t) t.value = saved.title; }
+    },
+    getTitle: () => document.querySelector('.doc-title')?.value || (data.name ? data.name + ' — Resume' : 'My resume')
+  });
+}
+})();
+</script>
+</body>
+</html>

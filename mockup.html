@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Mockups</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.mk-shell{display:grid;grid-template-columns:280px 1fr 280px;height:calc(100vh - 54px)}
+.mk-stage{background:#0b0b17;display:grid;place-items:center;padding:30px;overflow:auto}
+.mk-side{background:#191929;padding:14px;overflow-y:auto}
+.mk-side.left{border-right:1px solid var(--line)}
+.mk-side.right{border-left:1px solid var(--line)}
+.mockup{width:700px;height:500px;position:relative;display:grid;place-items:center;background:linear-gradient(135deg,#1a1a2e,#312e81);border-radius:12px}
+.device{position:relative;display:grid;place-items:center}
+.screen{background:linear-gradient(135deg,#fb7185,#a78bfa) center/cover;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:800;text-align:center;padding:20px}
+.mk-thumb{padding:12px;background:#22223a;border-radius:8px;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;border:2px solid transparent}
+.mk-thumb:hover, .mk-thumb.active{border-color:var(--brand)}
+.mk-thumb .ic{font-size:24px}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Mockups</span>
+  <input class="doc-title" value="Product mockup" />
+  <div class="spacer"></div>
+  <button class="top-btn primary" id="mk-download">⬇ Download PNG</button>
+</div>
+
+<div class="mk-shell">
+  <aside class="mk-side left">
+    <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">DEVICES & SURFACES</h4>
+    <div id="mk-list"></div>
+  </aside>
+
+  <section class="mk-stage">
+    <div class="mockup" id="mk-canvas"></div>
+    <input type="file" id="mk-upload" accept="image/*" style="display:none">
+  </section>
+
+  <aside class="mk-side right">
+    <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">CONTENT</h4>
+    <label class="top-btn primary" style="width:100%;display:block;text-align:center;padding:12px" for="mk-upload">📁 Upload screen image</label>
+    <textarea id="mk-text" placeholder="Or add text..." style="width:100%;margin-top:10px;background:#22223a;border:1px solid var(--line);border-radius:6px;padding:8px;color:#fff;min-height:60px">Your design</textarea>
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">BACKGROUND</h4>
+    <div class="color-grid" id="mk-bg"></div>
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">SHADOW</h4>
+    <input type="range" min="0" max="60" value="30" id="mk-shadow" style="width:100%">
+  </aside>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+let current = null;
+
+const DEVICES = [
+  {n:'iPhone', ic:'📱', w:240, h:480, style:{borderRadius:'40px',border:'10px solid #1a1a2e',background:'#000',boxShadow:'0 20px 60px rgba(0,0,0,.5)'}, screenStyle:{borderRadius:'30px',width:'220px',height:'460px'}},
+  {n:'Laptop', ic:'💻', w:500, h:320, style:{borderRadius:'14px',border:'10px solid #1a1a2e',background:'#000'}, screenStyle:{borderRadius:'4px',width:'480px',height:'300px'}, base:true},
+  {n:'Tablet', ic:'📱', w:380, h:280, style:{borderRadius:'18px',border:'14px solid #1a1a2e'}, screenStyle:{borderRadius:'6px',width:'352px',height:'252px'}},
+  {n:'Desktop', ic:'🖥️', w:560, h:340, style:{borderRadius:'8px',border:'12px solid #1a1a2e'}, screenStyle:{borderRadius:'2px',width:'536px',height:'316px'}, base:true},
+  {n:'T-shirt', ic:'👕', w:300, h:400, style:{background:'#fff',borderRadius:'10px 10px 100px 100px / 30px 30px 60px 60px'}, screenStyle:{width:'140px',height:'120px',marginTop:'-100px'}},
+  {n:'Mug', ic:'☕', w:260, h:260, style:{borderRadius:'50%',background:'#fff',border:'3px solid #1a1a2e'}, screenStyle:{borderRadius:'50%',width:'200px',height:'200px'}},
+  {n:'Poster on wall', ic:'🖼️', w:300, h:400, style:{background:'#f0ead6',padding:'16px',boxShadow:'0 10px 40px rgba(0,0,0,.4)'}, screenStyle:{width:'268px',height:'368px'}},
+  {n:'Book cover', ic:'📕', w:240, h:340, style:{borderRadius:'4px',boxShadow:'4px 4px 20px rgba(0,0,0,.4)'}, screenStyle:{width:'240px',height:'340px'}},
+  {n:'Billboard', ic:'🪧', w:600, h:300, style:{border:'8px solid #475569',background:'#fff'}, screenStyle:{width:'584px',height:'284px'}}
+];
+
+function render(dev){
+  current = dev;
+  const c = $('#mk-canvas');
+  c.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'device';
+  Object.assign(wrap.style, dev.style, {width:dev.w+'px', height:dev.h+'px'});
+  const screen = document.createElement('div');
+  screen.className = 'screen';
+  Object.assign(screen.style, dev.screenStyle);
+  screen.textContent = $('#mk-text').value || 'Your design';
+  wrap.appendChild(screen);
+  c.appendChild(wrap);
+  applyShadow();
+}
+
+function renderList(){
+  const list = $('#mk-list');
+  DEVICES.forEach((d,i)=>{
+    const t = document.createElement('div');
+    t.className = 'mk-thumb' + (i===0?' active':'');
+    t.innerHTML = `<span class="ic">${d.ic}</span><span>${d.n}</span>`;
+    t.addEventListener('click', ()=>{
+      document.querySelectorAll('.mk-thumb').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      render(d);
+    });
+    list.appendChild(t);
+  });
+}
+renderList();
+render(DEVICES[0]);
+
+$('#mk-upload').addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const screen = $('#mk-canvas .screen');
+    if(screen){ screen.style.background = `url(${ev.target.result}) center/cover`; screen.textContent=''; }
+  };
+  r.readAsDataURL(f);
+});
+$('#mk-text').addEventListener('input', e=>{
+  const screen = $('#mk-canvas .screen');
+  if(screen && !screen.style.background.includes('url')){ screen.textContent = e.target.value; }
+});
+
+const bgs = ['linear-gradient(135deg,#1a1a2e,#312e81)','linear-gradient(135deg,#fb7185,#a78bfa)','linear-gradient(135deg,#06b6d4,#3b82f6)','linear-gradient(135deg,#f59e0b,#ef4444)','#fafaff','#1a1a2e','linear-gradient(135deg,#10b981,#06b6d4)','linear-gradient(135deg,#facc15,#fb7185)','linear-gradient(135deg,#831843,#3b0764)','#ffffff','#0f172a','linear-gradient(180deg,#fde68a,#fda4af)','linear-gradient(135deg,#22d3ee,#a3e635)','linear-gradient(135deg,#ec4899,#facc15)'];
+const bg = $('#mk-bg');
+bgs.forEach(b=>{
+  const s = document.createElement('div');
+  s.className='color-swatch';
+  s.style.background = b;
+  s.addEventListener('click', ()=>$('#mk-canvas').style.background = b);
+  bg.appendChild(s);
+});
+
+function applyShadow(){
+  const v = parseInt($('#mk-shadow').value);
+  const d = $('#mk-canvas .device');
+  if(d) d.style.boxShadow = `0 ${v/2}px ${v*2}px rgba(0,0,0,.4)`;
+}
+$('#mk-shadow').addEventListener('input', applyShadow);
+
+$('#mk-download').addEventListener('click', ()=>{
+  const c = $('#mk-canvas');
+  const r = c.getBoundingClientRect();
+  const html = new XMLSerializer().serializeToString(c);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">${html}</div></foreignObject></svg>`;
+  const img = new Image();
+  img.onload = ()=>{
+    const cn = document.createElement('canvas');
+    cn.width = r.width*2; cn.height = r.height*2;
+    cn.getContext('2d').drawImage(img,0,0,cn.width,cn.height);
+    cn.toBlob(b=>{
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'mockup.png'; a.click();
+    });
+  };
+  img.src = 'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(svg)));
+});
+})();
+</script>
+</body>
+</html>

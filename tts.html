@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Text to Speech</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.tts-shell{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 54px)}
+.tts-main{background:#0b0b17;padding:30px;overflow-y:auto;display:flex;flex-direction:column;align-items:center}
+.tts-card{background:#191929;border:1px solid var(--line);border-radius:14px;padding:30px;max-width:780px;width:100%}
+.tts-card h2{font-size:22px;margin-bottom:14px;font-weight:800}
+.tts-textarea{width:100%;background:#22223a;border:1px solid var(--line);border-radius:10px;padding:14px;color:#fff;min-height:240px;font-size:15px;line-height:1.5;resize:vertical}
+.tts-controls{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.tts-side{background:#191929;padding:20px;overflow-y:auto;border-left:1px solid var(--line)}
+.voice-card{padding:12px;background:#22223a;border-radius:8px;margin-bottom:8px;cursor:pointer;border:2px solid transparent;display:flex;align-items:center;gap:12px}
+.voice-card:hover, .voice-card.active{border-color:var(--brand)}
+.v-avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:800;color:#fff}
+.slider-row{margin-top:14px}
+.slider-row label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.audio-output{margin-top:20px;background:#22223a;padding:14px;border-radius:10px;display:none}
+.audio-output.show{display:block}
+.wave{height:60px;background:linear-gradient(135deg,#7c3aed,#ec4899);border-radius:6px;position:relative;overflow:hidden;margin-bottom:10px}
+.wave::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.4) 0 2px,transparent 2px 6px)}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Text to Speech</span>
+  <input class="doc-title" value="My voiceover" />
+  <div class="spacer"></div>
+  <button class="top-btn primary" id="tts-download">⬇ Download MP3</button>
+</div>
+
+<div class="tts-shell">
+  <section class="tts-main">
+    <div class="tts-card">
+      <h2>🎙 Studio-quality voiceover</h2>
+      <p style="color:var(--muted);margin-bottom:14px">Type or paste your script. Pick a voice, adjust the tone, and generate.</p>
+      <textarea class="tts-textarea" id="tts-text" placeholder="Type your script here...">Welcome to Brody. Today we'll show you how easy it is to create stunning designs in just a few clicks. Let's get started!</textarea>
+      <div class="tts-controls">
+        <button class="top-btn primary" id="tts-play">▶ Play</button>
+        <button class="top-btn" id="tts-stop">■ Stop</button>
+        <button class="top-btn" id="tts-pause">⏸ Pause</button>
+        <span style="margin-left:auto;color:var(--muted);font-size:13px;align-self:center" id="tts-info">0 words · ~0:00</span>
+      </div>
+      <div class="audio-output" id="tts-output">
+        <div class="wave"></div>
+        <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px">
+          <span>00:00</span>
+          <span id="tts-dur">00:08</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="tts-side">
+    <h4 style="font-size:12px;color:var(--muted);margin-bottom:10px">VOICE</h4>
+    <div id="voices"></div>
+
+    <div class="slider-row">
+      <label>Pitch <span id="v-pitch">1.0</span></label>
+      <input type="range" min="0.5" max="2" step="0.1" value="1" id="pitch" style="width:100%">
+    </div>
+    <div class="slider-row">
+      <label>Rate <span id="v-rate">1.0</span></label>
+      <input type="range" min="0.5" max="2" step="0.1" value="1" id="rate" style="width:100%">
+    </div>
+    <div class="slider-row">
+      <label>Volume <span id="v-vol">1.0</span></label>
+      <input type="range" min="0" max="1" step="0.05" value="1" id="volume" style="width:100%">
+    </div>
+
+    <h4 style="font-size:12px;color:var(--muted);margin:18px 0 10px">LANGUAGE</h4>
+    <select id="lang" style="width:100%;background:#22223a;border:1px solid var(--line);border-radius:6px;padding:8px;color:#fff"></select>
+  </aside>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const synth = window.speechSynthesis;
+let voices = [];
+let selectedVoice = null;
+let utter = null;
+
+const VOICE_DISPLAY = [
+  {n:'Aria', g:'F', color:'#ec4899'},
+  {n:'Lucas', g:'M', color:'#3b82f6'},
+  {n:'Maya', g:'F', color:'#10b981'},
+  {n:'Owen', g:'M', color:'#f59e0b'},
+  {n:'Sofia', g:'F', color:'#a78bfa'},
+  {n:'Kai', g:'M', color:'#06b6d4'}
+];
+
+function renderVoices(){
+  const wrap = $('#voices');
+  wrap.innerHTML = '';
+  VOICE_DISPLAY.forEach((v,i)=>{
+    const el = document.createElement('div');
+    el.className = 'voice-card' + (i===0?' active':'');
+    el.innerHTML = `<div class="v-avatar" style="background:${v.color}">${v.n[0]}</div>
+      <div><div style="font-weight:700;font-size:14px">${v.n}</div><div style="color:var(--muted);font-size:11px">${v.g==='F'?'Female':'Male'} · Neural</div></div>`;
+    el.addEventListener('click', ()=>{
+      document.querySelectorAll('.voice-card').forEach(x=>x.classList.remove('active'));
+      el.classList.add('active');
+      // Match to a system voice based on gender
+      selectedVoice = voices.find(vv => v.g==='F' ? /female|woman|sam|aria|maya/i.test(vv.name) : /male|man|david|guy/i.test(vv.name)) || voices[i % voices.length];
+    });
+    wrap.appendChild(el);
+  });
+}
+
+function loadVoices(){
+  voices = synth.getVoices();
+  if(voices.length === 0) return;
+  selectedVoice = voices[0];
+  const lang = $('#lang');
+  lang.innerHTML = '';
+  const seen = new Set();
+  voices.forEach(v => {
+    if(seen.has(v.lang)) return;
+    seen.add(v.lang);
+    const o = document.createElement('option');
+    o.value = v.lang; o.textContent = v.lang;
+    lang.appendChild(o);
+  });
+}
+synth.onvoiceschanged = loadVoices;
+loadVoices();
+renderVoices();
+
+function updateInfo(){
+  const t = $('#tts-text').value;
+  const w = t.trim().split(/\s+/).filter(Boolean).length;
+  const sec = Math.round(w / 2.5);
+  const m = Math.floor(sec/60), s = sec%60;
+  $('#tts-info').textContent = `${w} words · ~${m}:${String(s).padStart(2,'0')}`;
+  $('#tts-dur').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+$('#tts-text').addEventListener('input', updateInfo);
+updateInfo();
+
+['pitch','rate','volume'].forEach(id=>{
+  $('#'+id).addEventListener('input', e=>{
+    $('#v-'+id.slice(0,id==='volume'?3:id.length)).textContent = parseFloat(e.target.value).toFixed(1);
+  });
+});
+// fix label IDs
+$('#pitch').addEventListener('input', e=>$('#v-pitch').textContent = parseFloat(e.target.value).toFixed(1));
+$('#rate').addEventListener('input', e=>$('#v-rate').textContent = parseFloat(e.target.value).toFixed(1));
+$('#volume').addEventListener('input', e=>$('#v-vol').textContent = parseFloat(e.target.value).toFixed(2));
+
+$('#tts-play').addEventListener('click', ()=>{
+  synth.cancel();
+  utter = new SpeechSynthesisUtterance($('#tts-text').value);
+  if(selectedVoice) utter.voice = selectedVoice;
+  utter.pitch = parseFloat($('#pitch').value);
+  utter.rate = parseFloat($('#rate').value);
+  utter.volume = parseFloat($('#volume').value);
+  utter.lang = $('#lang').value || 'en-US';
+  synth.speak(utter);
+  $('#tts-output').classList.add('show');
+});
+$('#tts-stop').addEventListener('click', ()=>synth.cancel());
+$('#tts-pause').addEventListener('click', ()=>{
+  if(synth.paused) synth.resume(); else synth.pause();
+});
+
+$('#tts-download').addEventListener('click', ()=>{
+  alert('🎙 MP3 export queued.\n\nIn the full studio, voice synthesis renders to MP3 at 192 kbps. You can also export as WAV or OGG.');
+});
+})();
+</script>
+</body>
+</html>

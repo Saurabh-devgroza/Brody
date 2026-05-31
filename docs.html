@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brody Docs</title>
+<link rel="stylesheet" href="styles/editor.css">
+<style>
+.docs-toolbar{background:#22223a;border-bottom:1px solid var(--line);padding:8px 14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.docs-toolbar select{background:#11111d;color:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.docs-tb-btn{padding:7px 10px;border-radius:6px;color:#fff;font-weight:600;font-size:13px;background:transparent;border:none;cursor:pointer}
+.docs-tb-btn:hover{background:#2c2c46}
+.docs-tb-btn.active{background:var(--brand)}
+.docs-tb-sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.docs-canvas{background:#0b0b17;display:flex;justify-content:center;padding:30px;overflow-y:auto;height:calc(100vh - 54px - 50px)}
+.docs-page{width:8.5in;min-height:11in;background:#fff;color:#1a1a2e;padding:1in 1.25in;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.4);font-family:'Georgia',serif;font-size:14pt;line-height:1.6;outline:none}
+.docs-page:focus{box-shadow:0 8px 30px rgba(0,0,0,.4), inset 0 0 0 2px var(--brand)}
+.docs-page h1{font-size:30pt;margin-bottom:12pt;font-family:'Inter',sans-serif}
+.docs-page h2{font-size:20pt;margin-top:20pt;margin-bottom:8pt;font-family:'Inter',sans-serif;color:#7c3aed}
+.docs-page p{margin-bottom:10pt}
+.docs-page ul, .docs-page ol{padding-left:1.5em;margin-bottom:10pt}
+.docs-page blockquote{border-left:4px solid #7c3aed;padding-left:14px;color:#475569;font-style:italic;margin:14pt 0}
+.word-count{position:fixed;bottom:14px;right:14px;background:#11111d;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px}
+</style>
+</head>
+<body>
+
+<div class="editor-top">
+  <a class="back-home" href="index.html"><span class="logo-mark">B</span><span>Brody</span></a>
+  <span style="color:var(--muted)">Docs</span>
+  <input class="doc-title" value="Untitled document" />
+  <div class="spacer"></div>
+  <button class="top-btn" id="docs-ai">✨ AI Write</button>
+  <button class="top-btn primary" id="docs-export">⬇ Export</button>
+</div>
+
+<div class="docs-toolbar">
+  <select id="tb-style">
+    <option value="p">Body</option>
+    <option value="h1">Heading 1</option>
+    <option value="h2">Heading 2</option>
+    <option value="h3">Heading 3</option>
+    <option value="blockquote">Quote</option>
+  </select>
+  <select id="tb-font">
+    <option>Georgia</option><option>Inter</option><option>Times New Roman</option>
+    <option>Arial</option><option>Verdana</option><option>Courier New</option>
+  </select>
+  <select id="tb-size">
+    <option>10</option><option>11</option><option>12</option><option selected>14</option>
+    <option>16</option><option>18</option><option>24</option><option>30</option>
+  </select>
+  <div class="docs-tb-sep"></div>
+  <button class="docs-tb-btn" data-cmd="bold"><b>B</b></button>
+  <button class="docs-tb-btn" data-cmd="italic"><i>I</i></button>
+  <button class="docs-tb-btn" data-cmd="underline"><u>U</u></button>
+  <button class="docs-tb-btn" data-cmd="strikeThrough"><s>S</s></button>
+  <input type="color" data-cmd="foreColor" value="#1a1a2e" style="width:28px;height:28px;border-radius:6px;cursor:pointer;border:none">
+  <input type="color" data-cmd="hiliteColor" value="#fde68a" style="width:28px;height:28px;border-radius:6px;cursor:pointer;border:none">
+  <div class="docs-tb-sep"></div>
+  <button class="docs-tb-btn" data-cmd="justifyLeft">⫷</button>
+  <button class="docs-tb-btn" data-cmd="justifyCenter">⫸⫷</button>
+  <button class="docs-tb-btn" data-cmd="justifyRight">⫸</button>
+  <button class="docs-tb-btn" data-cmd="justifyFull">⫶</button>
+  <div class="docs-tb-sep"></div>
+  <button class="docs-tb-btn" data-cmd="insertUnorderedList">•</button>
+  <button class="docs-tb-btn" data-cmd="insertOrderedList">1.</button>
+  <button class="docs-tb-btn" data-cmd="indent">→</button>
+  <button class="docs-tb-btn" data-cmd="outdent">←</button>
+  <div class="docs-tb-sep"></div>
+  <button class="docs-tb-btn" id="docs-link">🔗 Link</button>
+  <button class="docs-tb-btn" id="docs-image">🖼 Image</button>
+  <button class="docs-tb-btn" id="docs-table">▦ Table</button>
+</div>
+
+<div class="docs-canvas">
+  <div class="docs-page" contenteditable="true" id="docs-page">
+    <h1>Brody Docs — Smart writing</h1>
+    <p>Welcome to <strong>Brody Docs</strong>, a clean writing surface that handles everything from quick notes to polished reports. Use the toolbar to format your text, or invoke ✨ AI Write to generate content from a prompt.</p>
+    <h2>Quick start</h2>
+    <ul>
+      <li>Pick a heading style from the dropdown</li>
+      <li>Highlight any text and apply <em>bold</em>, italics, or color</li>
+      <li>Insert images, tables, and links right from the toolbar</li>
+    </ul>
+    <blockquote>"Good writing is good thinking made visible."</blockquote>
+    <p>When you're done, export to PDF, Word, or HTML.</p>
+  </div>
+</div>
+
+<div class="word-count" id="word-count">0 words · 0 chars</div>
+
+<script src="scripts/auth.js"></script>
+<script>
+(()=>{
+const page = document.getElementById('docs-page');
+
+document.querySelectorAll('[data-cmd]').forEach(b=>{
+  b.addEventListener('click', e => {
+    e.preventDefault();
+    const cmd = b.dataset.cmd;
+    const val = b.type === 'color' ? b.value : null;
+    document.execCommand(cmd, false, val);
+    page.focus();
+  });
+});
+
+document.getElementById('tb-style').addEventListener('change', e=>{
+  document.execCommand('formatBlock', false, e.target.value);
+});
+document.getElementById('tb-font').addEventListener('change', e=>{
+  document.execCommand('fontName', false, e.target.value);
+});
+document.getElementById('tb-size').addEventListener('change', e=>{
+  // execCommand fontSize is limited 1-7; use inline style
+  document.execCommand('fontSize', false, 4);
+  const sel = window.getSelection();
+  if(sel.rangeCount){
+    document.querySelectorAll('font[size="4"]').forEach(f=>{
+      f.removeAttribute('size'); f.style.fontSize = e.target.value+'pt';
+    });
+  }
+});
+
+document.getElementById('docs-link').addEventListener('click', ()=>{
+  const url = prompt('Link URL:', 'https://');
+  if(url) document.execCommand('createLink', false, url);
+});
+document.getElementById('docs-image').addEventListener('click', ()=>{
+  const url = prompt('Image URL:', 'https://');
+  if(url) document.execCommand('insertImage', false, url);
+});
+document.getElementById('docs-table').addEventListener('click', ()=>{
+  const r = parseInt(prompt('Rows:', 3));
+  const c = parseInt(prompt('Cols:', 3));
+  if(!r||!c) return;
+  let html = '<table style="border-collapse:collapse;width:100%;margin:14pt 0">';
+  for(let i=0;i<r;i++){
+    html += '<tr>';
+    for(let j=0;j<c;j++){
+      html += `<td style="border:1px solid #94a3b8;padding:8px;min-width:60px">${i===0?'<strong>Header</strong>':'cell'}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</table>';
+  document.execCommand('insertHTML', false, html);
+});
+
+document.getElementById('docs-ai').addEventListener('click', ()=>{
+  const prompt = window.prompt('What should I write about?');
+  if(!prompt) return;
+  const samples = {
+    'intro': '<p>This document explores the topic at hand by examining both the foundational concepts and the practical implications. The aim is to provide a clear, balanced perspective informed by current best practices.</p>',
+    'outline': '<h2>Outline</h2><ol><li>Background and context</li><li>Key concepts</li><li>Methodology</li><li>Findings</li><li>Recommendations</li><li>Conclusion</li></ol>',
+    'summary': '<p>In summary, the analysis confirms that the proposed approach offers meaningful advantages over the alternatives. Stakeholders should consider phased adoption, beginning with the lowest-risk segments, before committing to a full rollout.</p>',
+    'default': '<p>Drawing from the request, here is a thoughtful exploration of <strong>'+prompt+'</strong>: it represents a meaningful opportunity to combine clarity with creativity, balance with ambition. By approaching it methodically — gathering context, identifying constraints, then iterating in small, observable steps — we maximise the chance of a result that is both useful and durable.</p>'
+  };
+  const key = Object.keys(samples).find(k=>prompt.toLowerCase().includes(k)) || 'default';
+  document.execCommand('insertHTML', false, samples[key]);
+});
+
+function updateCount(){
+  const txt = page.innerText || '';
+  const words = txt.trim().split(/\s+/).filter(Boolean).length;
+  document.getElementById('word-count').textContent = `${words} words · ${txt.length} chars`;
+}
+page.addEventListener('input', updateCount);
+updateCount();
+
+document.getElementById('docs-export').addEventListener('click', ()=>{
+  const title = document.querySelector('.doc-title').value;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Georgia,serif;max-width:8.5in;margin:1in auto;line-height:1.6;color:#1a1a2e}h1{font-family:Inter,sans-serif;font-size:30pt}h2{font-family:Inter,sans-serif;color:#7c3aed}blockquote{border-left:4px solid #7c3aed;padding-left:14px;color:#475569;font-style:italic}</style></head><body>${page.innerHTML}</body></html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = title+'.html'; a.click();
+});
+
+// ============ AUTOSAVE / RESTORE ============
+if(window.Brody && window.Brody.autosave){
+  Brody.autosave({
+    editor: 'docs',
+    getState: () => ({ html: page.innerHTML, title: document.querySelector('.doc-title')?.value }),
+    onRestore: (saved) => {
+      if(!saved || !saved.state || !saved.state.html) return;
+      page.innerHTML = saved.state.html;
+      if(saved.title){
+        const t = document.querySelector('.doc-title');
+        if(t) t.value = saved.title;
+      }
+      updateCount();
+    },
+    getTitle: () => document.querySelector('.doc-title')?.value || 'Untitled document'
+  });
+}
+})();
+</script>
+</body>
+</html>
